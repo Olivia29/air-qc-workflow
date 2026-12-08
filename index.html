@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.63（2026-12-08）：恢复每个小模型卡片内的「本次执行结果」（点执行规则后展示影像所见/诊断意见）；仅删除页面底部汇总的「整合执行结果」 -->
 <!-- 原型版本 V3.62（2026-12-08）：④ 模型整合 —— 标题改「小模型工程规则」；删除字段勾选表、状态/勾选计数/停用整合/恢复默认规则按钮、输出契约提示、卡片内执行结果与「整合执行结果」整块 -->
 <!-- 原型版本 V3.61（2026-12-08）：③第三方小模型 —— 删除「状态」列，模态/部位拆两列；删除表格上方检索区，筛选控件移入表头第二行 -->
 <!-- 原型版本 V3.60（2026-12-08）：清除基础 AIR 的提示文案改为「已清除选择」 -->
@@ -3782,6 +3783,16 @@ function nmStepBody(){
     rows.forEach(r=>{ if(!gi[r.pid]){ gi[r.pid]={pid:r.pid, name:r.pname, rows:[]}; gs.push(gi[r.pid]); } gi[r.pid].rows.push(r); });
     const cards = gs.map((g,i)=>{
       const rr = NM.rerr[g.pid] || null;
+      const out = NM.rout[g.pid] || null;
+      const resBlock = (out && !out.err)
+        ? `<div class="nmrunbox"><div class="nmrunbox-h">本次执行结果</div>
+             <div class="nmrunbox-b">
+               <div class="nmrp-sec">影像所见</div>
+               ${(out.findings||[]).map(x=>`<div class="nmrp-l">${nmEsc(x)}</div>`).join('') || '<div class="nmrp-l mut">（无片段）</div>'}
+               <div class="nmrp-sec">诊断意见</div>
+               ${(out.impression||[]).map(x=>`<div class="nmrp-l">${nmEsc(x)}</div>`).join('') || '<div class="nmrp-l mut">（无片段）</div>'}
+             </div></div>`
+        : '';
       return `<div class="card nmrc">
         <div class="ch"><span class="nmrc-no">④-${i+1}</span><span class="nmrc-nm">${g.name}</span></div>
         <div class="cb nmrcb">
@@ -3794,6 +3805,7 @@ function nmStepBody(){
             <textarea class="nmcode" spellcheck="false" oninput="nmRuleSet('${g.pid}',this.value)">${nmEsc(nmRuleGet(g.pid))}</textarea>
             ${rr ? `<div class="nmcodeerr">⚠ ${nmEsc(rr)}</div>` : ''}
           </div>
+          ${resBlock}
         </div></div>`;
     }).join('');
     return `<div class="card"><div class="ch">④ 小模型工程规则
