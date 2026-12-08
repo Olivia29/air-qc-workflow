@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.66（2026-12-08）：⑤ 影像来源改为入口按钮 + 弹窗选择（云导入 / PACS3 导入），不再在页面上直出列表 -->
 <!-- 原型版本 V3.65（2026-12-08）：测试输出影像来源改为「云导入 / PACS3 导入」两种，屏蔽本地上传 -->
 <!-- 原型版本 V3.64（2026-12-08）：④ 卡片头改为左对齐，模型名称紧接编号（④-1 XXX 肺结节） -->
 <!-- 原型版本 V3.63（2026-12-08）：恢复每个小模型卡片内的「本次执行结果」（点执行规则后展示影像所见/诊断意见）；仅删除页面底部汇总的「整合执行结果」 -->
@@ -831,6 +832,57 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
   border-radius:8px;margin-bottom:8px;background:#fff;transition:.14s}
 .cloudrow:hover,.pacrow:hover{border-color:#C9DCFA;background:#FBFDFF}
 .cloudrow .iq{font-size:11.5px;color:#86909C}
+
+/* ===== V3.66 影像来源弹窗（云导入 / PACS3 导入）===== */
+.srcbar{display:flex;align-items:center;gap:10px;padding:14px 18px 16px;border-bottom:1px solid #EEF3FA}
+.srcbar .lb{font-size:12.5px;color:#62779E;font-weight:600;margin-right:2px}
+.srcbar .sp{flex:1}
+.srcbar .srcbtn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border:1px solid #D8E3F5;
+  border-radius:8px;background:#fff;color:#16294D;font-size:12.5px;font-family:inherit;cursor:pointer;transition:.14s}
+.srcbar .srcbtn:hover{border-color:#0B63CE;color:#0B63CE;background:#F7FAFF}
+.srcbar .srcbtn .ic{font-size:14px}
+#mkSrc .dlg{width:min(1080px,96vw)}
+.srchd-sub{font-size:12px;color:#86909C;font-weight:400;margin-left:8px}
+.srf{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:12px 0 14px}
+.srf .fi{display:flex;align-items:center;gap:7px}
+.srf label{font-size:12px;color:#4E5969}
+.srf .inp,.srf .sel{height:32px;border:1px solid #DCE6F5;border-radius:6px;padding:0 10px;font-size:12.5px;
+  font-family:inherit;color:#2A3040;background:#fff;outline:none}
+.srf .sp{flex:1}
+.picktb{width:100%;border-collapse:collapse;font-size:12.5px}
+.picktb th{background:#F5F8FC;color:#4E5969;font-weight:600;text-align:left;padding:9px 10px;border-bottom:1px solid #E6EEF9;white-space:nowrap}
+.picktb td{padding:9px 10px;border-bottom:1px solid #F1F5FA;vertical-align:middle}
+.picktb tr.on td{background:#F3F8FF}
+.picktb tr:hover td{background:#FAFCFF}
+.picktb .cbx{width:15px;height:15px;border-radius:3px;border:1px solid #C9CDD4;background:#fff;display:inline-block;position:relative;cursor:pointer}
+.picktb .cbx.on{background:#0B63CE;border-color:#0B63CE}
+.picktb .cbx.on:after{content:'';position:absolute;left:4px;top:1px;width:4px;height:8px;border:2px solid #fff;border-top:0;border-left:0;transform:rotate(42deg)}
+.pickempty{padding:36px 0;text-align:center;color:#9AA4B2;font-size:12.5px}
+.pickfoot{display:flex;align-items:center;gap:10px;padding-top:12px;font-size:12.5px;color:#62779E}
+.pickfoot .sp{flex:1}
+
+/* ===== V3.66 影像来源弹窗（复用 .modal-mask / .modal）===== */
+.modal.srcmodal{width:min(1080px,96vw);max-width:96vw}
+.srchd-sub{font-size:12px;color:#86909C;font-weight:400;margin-left:10px}
+.srcmodal .mh{display:flex;align-items:center}
+.srcmodal .mclose{margin-left:auto;cursor:pointer;color:#8AA0C8;font-size:18px;line-height:1}
+.srcmodal .mclose:hover{color:#16294D}
+.srf{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:10px 0 12px}
+.srf .fi{display:flex;align-items:center;gap:7px}
+.srf label{font-size:12px;color:#4E5969}
+.srf .inp,.srf .sel{height:32px;border:1px solid #DCE6F5;border-radius:6px;padding:0 10px;font-size:12.5px;
+  font-family:inherit;color:#2A3040;background:#fff;outline:none}
+.srf .sp{flex:1}
+.picktb{width:100%;border-collapse:collapse;font-size:12.5px}
+.picktb th{background:#F5F8FC;color:#4E5969;font-weight:600;text-align:left;padding:9px 10px;border-bottom:1px solid #E6EEF9;white-space:nowrap}
+.picktb td{padding:9px 10px;border-bottom:1px solid #F1F5FA;vertical-align:middle}
+.picktb tr.on td{background:#F3F8FF}
+.picktb tr:hover td{background:#FAFCFF}
+.picktb .cbx{width:15px;height:15px;border-radius:3px;border:1px solid #C9CDD4;background:#fff;display:inline-block;position:relative;cursor:pointer}
+.picktb .cbx.on{background:#0B63CE;border-color:#0B63CE}
+.picktb .cbx.on:after{content:'';position:absolute;left:4px;top:1px;width:4px;height:8px;border:2px solid #fff;border-top:0;border-left:0;transform:rotate(42deg)}
+.pickempty{padding:36px 0;text-align:center;color:#9AA4B2;font-size:12.5px}
+.srcmodal .tbwrap{max-height:52vh;overflow:auto;border:1px solid #EEF3FA;border-radius:8px}
 </style>
 
 </head>
@@ -1064,6 +1116,23 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
     </div><!-- /.content -->
   </div><!-- /.main -->
 </div><!-- /.shell -->
+
+<!-- 影像来源选择弹窗（云导入 / PACS3 导入） -->
+<div class="modal-mask" id="mkSrc">
+  <div class="modal srcmodal">
+    <div class="mh"><span id="srcTitle">云导入</span><span class="srchd-sub" id="srcSub"></span>
+      <span class="mclose" data-src-close>×</span></div>
+    <div class="mb" style="padding:8px 20px 4px;line-height:1.6">
+      <div class="srf" id="srcFilters"></div>
+      <div id="srcTableWrap"></div>
+    </div>
+    <div class="mf">
+      <span id="srcSelCnt" style="margin-right:auto;font-size:12.5px;color:#62779E;line-height:32px">已选 0 条</span>
+      <button class="btn" data-src-close>取消</button>
+      <button class="btn pri" id="srcOk" onclick="nmSrcConfirm()">确认导入</button>
+    </div>
+  </div>
+</div>
 
 <div class="toast" id="toast"></div>
 <div class="modal-mask" id="maskImp"><div class="modal imp-modal">
@@ -2830,6 +2899,113 @@ function nmCloudImport(id){
   const tb=(NM.srcTab==='cloud'); renderNewModel();
   toast('已导入：'+e.exam+'（'+e.org+'）');
 }
+/* ===== V3.66 影像来源弹窗（云导入 / PACS3 导入） ===== */
+function nmOpenSrc(mode){
+  NM.srcMode = mode;
+  NM.srcF = { org:'', modal:'', q:'' };
+  NM.srcPick = {};
+  const m = document.getElementById('mkSrc');
+  document.getElementById('srcTitle').textContent = mode==='cloud' ? '云导入' : 'PACS3 导入';
+  document.getElementById('srcSub').textContent = mode==='cloud'
+    ? '从云平台选择检查导入到测试' : '从 PACS3 中选择检查导入到测试';
+  nmSrcRender();
+  m.classList.add('show');
+}
+function nmSrcClose(){ document.getElementById('mkSrc').classList.remove('show'); }
+function nmSrcRows(){
+  const f = NM.srcF || {}, q = (f.q||'').trim().toLowerCase();
+  if(NM.srcMode==='cloud'){
+    return CLOUD.filter(p=>{
+      if(f.org && p.org!==f.org) return false;
+      if(f.modal && p.modal!==f.modal) return false;
+      if(q && (p.pid+p.name+p.exam+p.org).toLowerCase().indexOf(q)<0) return false;
+      return true;
+    });
+  }
+  return PACS.filter(p=>{
+    if(f.modal && p.modal!==f.modal) return false;
+    if(q && (p.pid+p.name+p.exam+p.ae).toLowerCase().indexOf(q)<0) return false;
+    return true;
+  });
+}
+function nmSrcRender(){
+  const cloud = NM.srcMode==='cloud';
+  const f = NM.srcF || {};
+  const orgs = cloud ? [...new Set(CLOUD.map(p=>p.org))] : [];
+  const modals = [...new Set((cloud?CLOUD:PACS).map(p=>p.modal))];
+  const opt = (arr,cur)=>'<option value="">全部</option>'+arr.map(v=>`<option value="${v}"${cur===v?' selected':''}>${v}</option>`).join('');
+  document.getElementById('srcFilters').innerHTML =
+      (cloud ? `<div class="fi"><label>机构</label><select class="sel" style="width:170px"
+           onchange="NM.srcF.org=this.value;nmSrcRender()">${opt(orgs,f.org)}</select></div>` : '')
+    + `<div class="fi"><label>模态</label><select class="sel" style="width:92px"
+           onchange="NM.srcF.modal=this.value;nmSrcRender()">${opt(modals,f.modal)}</select></div>`
+    + `<div class="fi"><label>${cloud?'检查号 / 患者 / 机构':'检查号 / 患者 / AE'}</label>
+         <input class="inp" style="width:210px" placeholder="请输入" value="${nmEsc(f.q||'')}"
+           oninput="NM.srcF.q=this.value;nmSrcRender()"></div>`
+    + `<span class="sp"></span><button class="btn sm" onclick="NM.srcF={org:'',modal:'',q:''};nmSrcRender()">重置</button>`;
+
+  const rows = nmSrcRows();
+  const imported = id => cloud ? nmCloudImported(id) : nmPacsPulled(id);
+  const body = rows.length ? rows.map(p=>{
+    const on = !!NM.srcPick[p.id];
+    const issue = nmMatch(p);
+    const dis = imported(p.id);
+    return `<tr class="${on?'on':''}">
+      <td style="width:40px">${dis ? '<span class="mut" style="font-size:11.5px">已导入</span>'
+        : `<span class="cbx ${on?'on':''}" onclick="NM.srcPick['${p.id}']=!NM.srcPick['${p.id}'];nmSrcRender()"></span>`}</td>
+      <td><b>${nmEsc(p.exam)}</b>${issue.length?'':''}</td>
+      <td>${p.pid} · ${nmEsc(p.name)} · ${p.age}岁${p.sex}</td>
+      ${cloud ? `<td>${nmEsc(p.org)}</td>` : `<td>${p.ae}</td>`}
+      <td class="mut">${p.date}</td>
+      <td class="mut">${p.series} 序列 · ${p.thick}</td>
+      <td class="mut">${p.size}</td>
+      ${cloud ? `<td class="mut">${nmEsc(p.cloud)}</td>` : '<td></td>'}
+      <td>${issue.length ? '<span class="tag orange" title="'+issue.join('；')+'">'+issue[0]+'</span>'
+                          : '<span class="tag green">满足数据需求</span>'}</td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="${cloud?9:8}" class="pickempty">没有匹配的数据，试试调整筛选条件</td></tr>`;
+
+  document.getElementById('srcTableWrap').innerHTML = `<div class="tbwrap">
+    <table class="picktb"><thead><tr>
+      <th style="width:40px"></th><th>检查项目</th><th>患者</th>
+      <th>${cloud?'机构':'PACS AE'}</th><th>检查日期</th><th>序列 / 层厚</th><th>大小</th>
+      ${cloud?'<th>云平台</th>':'<th></th>'}<th>数据需求</th>
+    </tr></thead><tbody>${body}</tbody></table></div>
+    <div class="pickfoot" style="padding-top:8px">共 ${rows.length} 条</div>`;
+
+  const n = Object.keys(NM.srcPick).filter(k=>NM.srcPick[k]).length;
+  document.getElementById('srcSelCnt').textContent = '已选 ' + n + ' 条';
+  document.getElementById('srcOk').disabled = !n;
+  document.getElementById('srcOk').textContent = n ? ('确认导入（'+n+'）') : '确认导入';
+}
+function nmSrcConfirm(){
+  const ids = Object.keys(NM.srcPick).filter(k=>NM.srcPick[k]);
+  if(!ids.length){ toast('请至少选择 1 条'); return; }
+  const cloud = NM.srcMode==='cloud';
+  let first = null;
+  ids.forEach(id=>{
+    if(cloud){
+      const e = CLOUD.find(x=>x.id===id); if(!e) return;
+      const u = { id:'CL'+id+'_'+Date.now().toString().slice(-4), cloudId:id, fileName:e.exam,
+        size:e.size, upAt:'云导入', src:'云导入', modal:e.modal, part:e.part, scan:e.scan,
+        series:e.series, thick:e.thick, conf:1, manual:false,
+        note:'已从「'+e.cloud+'」导入 · '+e.org };
+      NM.uploads.push(u); if(!first) first = u.id;
+    } else {
+      const e = PACS.find(x=>x.id===id); if(!e) return;
+      const u = { id:'PC'+id+'_'+Date.now().toString().slice(-4), pacsId:id, fileName:e.exam,
+        size:e.size, upAt:'PACS3 导入', src:'PACS3 导入', modal:e.modal, part:e.part, scan:e.scan,
+        series:e.series, thick:e.thick, conf:1, manual:false,
+        note:'已从 '+e.ae+' 导入 · '+e.series+' 个序列已缓存到平台' };
+      NM.uploads.push(u); if(!first) first = u.id;
+    }
+  });
+  if(!NM.caseId && first) NM.caseId = first;
+  NM.ran = false;
+  nmSrcClose();
+  renderNewModel();
+  toast('已导入 ' + ids.length + ' 条影像，可在下方列表选择一条运行拼接');
+}
 function nmSrcTab(t){ NM.srcTab=t; renderNewModel(); }
 function nmPacsShow(){
   const q=(NM.pacsQ||'').trim().toLowerCase();
@@ -3923,58 +4099,18 @@ function nmStepBody(){
           <div class="st-name">${x.n}</div><div class="st-sub">${x.s==='done'?'完成':'待确认'}</div></div>`
         + (i<arr.length-1?'<div class="conn done"></div>':'')).join('')
     }</div>`;
-    const tab = NM.srcTab || 'cloud';
-    const cloudRows = nmCloudShow().map(p=>{
-      const bad = { modal:p.modal, part:p.part, thick:p.thick, upload:true };
-      const issue = nmMatch(bad);
-      const done = nmCloudImported(p.id);
-      return `<div class="cloudrow">
-        <div style="flex:1;min-width:0">
-          <b>${p.exam}</b> <span class="mut">${p.pid} · ${p.name} · ${p.age}岁${p.sex}</span>
-          <div class="iq" style="margin-top:3px">${p.org} · ${p.date} · ${p.series} 个序列 · ${p.thick} · ${p.size} · ${p.cloud}</div>
-        </div>
-        ${issue.length ? '<span class="tag orange" title="'+issue.join('；')+'">'+issue[0]+'</span>'
-                       : '<span class="tag green">满足数据需求</span>'}
-        ${done ? '<span class="tag gray">已导入</span>'
-               : `<button class="btn sm pri" onclick="nmCloudImport('${p.id}')">导入到测试</button>`}
-      </div>`;
-    }).join('') || '<div class="upempty">没有匹配的云端影像，试试调整检查号 / 患者号。</div>';
-
-    const pacs3Rows = nmPacsShow().map(p=>{
-      const issue = nmMatch(p), done = nmPacsPulled(p.id);
-      return `<div class="pacrow">
-        <div style="flex:1;min-width:0">
-          <b>${p.exam}</b> <span class="mut">${p.pid} · ${p.name} · ${p.age}岁${p.sex}</span>
-          <div class="iq" style="margin-top:3px">${p.date} · ${p.series} 序列 · ${p.thick} · ${p.size} · ${p.ae}</div>
-        </div>
-        ${issue.length ? '<span class="tag orange" title="'+issue.join('；')+'">'+issue[0]+'</span>'
-                       : '<span class="tag green">满足数据需求</span>'}
-        ${NM.pacsPulling[p.id] ? '<span class="tag orange">⏳ 导入中…</span>'
-          : (done ? '<span class="tag gray">已导入</span>'
-          : `<button class="btn sm pri" onclick="nmPacsPull('${p.id}')">导入到测试</button>`)}
-      </div>`;
-    }).join('') || '<div class="upempty">没有匹配的检查，试试换个检查号 / 患者号。</div>';
-
     return `<div class="card"><div class="ch">⑤ 导入影像，测试拼接输出
         <span class="r"><button class="btn sm pri" onclick="nmRun()" ${NM.running?'disabled':''}>${NM.running?'⏳ 拼接中…':'▶ 运行拼接'}</button></span></div>
-      <div class="cb" style="padding:12px 18px 4px">
-        <div class="srcbar">
-          <span class="lb">影像来源</span>
-          <div class="srctabs">
-            <button class="stab ${tab==='cloud'?'on':''}" onclick="nmSrcTab('cloud')">云导入</button>
-            <button class="stab ${tab==='pacs3'?'on':''}" onclick="nmSrcTab('pacs3')">PACS3 导入</button>
-          </div>
-          <span class="sp"></span>
-          ${tab==='cloud'
-            ? `<input class="inp sm" id="cloudQ" value="${nmEsc(NM.cloudQ||'')}" placeholder="检查号 / 患者姓名 / 机构"
-                 style="width:230px" oninput="nmCloudQ(this.value)">`
-            : `<input class="inp sm" id="pacsQ" value="${nmEsc(NM.pacsQ||'')}" placeholder="检查号 / 患者姓名 / 检查项目"
-                 style="width:230px" oninput="nmPacsQ(this.value)">`}
-        </div>
-        ${tab==='cloud' ? cloudRows : pacs3Rows}
-
-        <div class="srctag" style="margin-top:16px">已导入影像${upList.length?`（${upList.length}）`:''}</div>
-        ${upRows || '<div class="upempty">还没有导入影像，请在上方切换「云导入」或「PACS3 导入」后导入一条。</div>'}
+      <div class="srcbar">
+        <span class="lb">影像来源</span>
+        <button class="srcbtn" onclick="nmOpenSrc('cloud')"><span class="ic">☁</span>云导入</button>
+        <button class="srcbtn" onclick="nmOpenSrc('pacs3')"><span class="ic">🗄</span>PACS3 导入</button>
+        <span class="sp"></span>
+        <span class="mut" style="font-size:12px">点击来源按钮，在弹出的窗口中选择要导入的检查</span>
+      </div>
+      <div class="cb" style="padding:14px 18px 6px">
+        <div class="srctag">已导入影像${upList.length?`（${upList.length}）`:''}</div>
+        ${upRows || '<div class="upempty">还没有导入影像，点上方「云导入」或「PACS3 导入」从弹窗中选择检查。</div>'}
       </div></div>
       ${NM.ran?`
       <div class="card"><div class="ch">运行轨迹（状态与异常均来自平台标准）</div><div class="cb">${trace}
