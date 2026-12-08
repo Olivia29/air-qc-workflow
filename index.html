@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.65（2026-12-08）：测试输出影像来源改为「云导入 / PACS3 导入」两种，屏蔽本地上传 -->
 <!-- 原型版本 V3.64（2026-12-08）：④ 卡片头改为左对齐，模型名称紧接编号（④-1 XXX 肺结节） -->
 <!-- 原型版本 V3.63（2026-12-08）：恢复每个小模型卡片内的「本次执行结果」（点执行规则后展示影像所见/诊断意见）；仅删除页面底部汇总的「整合执行结果」 -->
 <!-- 原型版本 V3.62（2026-12-08）：④ 模型整合 —— 标题改「小模型工程规则」；删除字段勾选表、状态/勾选计数/停用整合/恢复默认规则按钮、输出契约提示、卡片内执行结果与「整合执行结果」整块 -->
@@ -816,6 +817,20 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 /* ===== V3.64 ④ 卡片头：编号与模型名称靠左排列 ===== */
 #pg-newmodel .nmrc .ch{justify-content:flex-start}
 #pg-newmodel .nmrc .ch .nmrc-nm{margin-left:0}
+
+/* ===== V3.65 测试输出：影像来源页签（云导入 / PACS3 导入）===== */
+.srcbar{display:flex;align-items:center;gap:10px;padding:2px 0 12px}
+.srcbar .lb{font-size:12.5px;color:#62779E;font-weight:600}
+.srctabs{display:inline-flex;background:#F2F6FD;border:1px solid #DCE6F5;border-radius:8px;padding:3px;gap:3px}
+.srctabs .stab{height:28px;padding:0 16px;border:none;background:none;border-radius:6px;font-size:12.5px;
+  font-family:inherit;color:#5E7496;cursor:pointer;transition:.14s}
+.srctabs .stab:hover{color:#0B63CE}
+.srctabs .stab.on{background:#fff;color:#0B63CE;font-weight:600;box-shadow:0 1px 3px rgba(16,26,43,.10)}
+.srcbar .sp{flex:1}
+.cloudrow,.pacrow{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid #E6EEF9;
+  border-radius:8px;margin-bottom:8px;background:#fff;transition:.14s}
+.cloudrow:hover,.pacrow:hover{border-color:#C9DCFA;background:#FBFDFF}
+.cloudrow .iq{font-size:11.5px;color:#86909C}
 </style>
 
 </head>
@@ -2276,6 +2291,24 @@ const PACS=[
   exam:'胸部 CT 增强', date:'2026-08-19', scan:'增强', series:3, thick:'1.25mm',
   size:'354 MB', ae:'PACS_CT_03', st:'可用'}
 ];
+/* ===== V3.65 云平台影像（供测试输出「云导入」使用）===== */
+const CLOUD=[
+ {id:'C1', pid:'P4521', name:'李建国', sex:'男', age:58, modal:'CT', part:'胸部',
+  exam:'胸部 CT 平扫', date:'2026-11-26', scan:'平扫', series:2, thick:'1.0mm',
+  size:'214 MB', org:'湘潭市中心医院', cloud:'天翼云（华东）'},
+ {id:'C2', pid:'P4388', name:'王丽华', sex:'女', age:46, modal:'CT', part:'胸部',
+  exam:'胸部 CT 增强', date:'2026-11-24', scan:'增强', series:3, thick:'1.25mm',
+  size:'386 MB', org:'湘潭市第一人民医院', cloud:'天翼云（华东）'},
+ {id:'C3', pid:'P3977', name:'陈志强', sex:'男', age:63, modal:'CT', part:'胸部',
+  exam:'胸部 CT 平扫', date:'2026-11-20', scan:'平扫', series:1, thick:'5mm',
+  size:'88 MB', org:'湘潭县人民医院', cloud:'天翼云（华中）'},
+ {id:'C4', pid:'P3760', name:'周敏',   sex:'女', age:39, modal:'CT', part:'颅脑',
+  exam:'颅脑 CT 平扫', date:'2026-11-18', scan:'平扫', series:1, thick:'1.0mm',
+  size:'132 MB', org:'湘乡市人民医院', cloud:'天翼云（华中）'},
+ {id:'C5', pid:'P3511', name:'黄海涛', sex:'男', age:51, modal:'DR', part:'胸部',
+  exam:'胸部 DR 正侧位', date:'2026-11-15', scan:'正侧位', series:1, thick:'—',
+  size:'24 MB', org:'韶山市人民医院', cloud:'天翼云（华中）'}
+];
 const PACS_AE=[['PACS_CT_01','胸部 CT'],['PACS_CT_02','胸部 CT'],['PACS_MR_01','颅脑 MR'],['PACS_CT_03','胸部 CT']];
 
 /* 基本信息里两个多选下拉的候选项 */
@@ -2778,6 +2811,26 @@ function nmCases(){
     pacsId:u.pacsId||null})));
 }
 /* ---- PACS / 平台归档拉取（第三个影像来源） ---- */
+function nmCloudShow(){
+  const q=(NM.cloudQ||'').trim().toLowerCase();
+  if(!q) return CLOUD;
+  return CLOUD.filter(c=>(c.pid+c.name+c.exam+c.modal+c.part+c.org).toLowerCase().indexOf(q)>=0);
+}
+function nmCloudQ(v){ NM.cloudQ=v; renderNewModel();
+  const el=document.getElementById('cloudQ'); if(el){ el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+function nmCloudImported(id){ return NM.uploads.some(u=>u.cloudId===id); }
+function nmCloudImport(id){
+  const e=CLOUD.find(x=>x.id===id); if(!e) return;
+  if(nmCloudImported(id)){ toast('该影像已在下方列表中'); return; }
+  NM.uploads.push({ id:'CL'+(NM.uploads.length+1), cloudId:id,
+    fileName:e.exam, size:e.size, upAt:'云导入', src:'云导入',
+    modal:e.modal, part:e.part, scan:e.scan, series:e.series, thick:e.thick,
+    conf:1, manual:false, note:'已从「'+e.cloud+'」导入 · '+e.org });
+  if(!NM.caseId) NM.caseId=NM.uploads[NM.uploads.length-1].id;
+  const tb=(NM.srcTab==='cloud'); renderNewModel();
+  toast('已导入：'+e.exam+'（'+e.org+'）');
+}
+function nmSrcTab(t){ NM.srcTab=t; renderNewModel(); }
 function nmPacsShow(){
   const q=(NM.pacsQ||'').trim().toLowerCase();
   if(!q) return PACS;
@@ -2792,11 +2845,11 @@ function nmPacsPull(id){
   NM.pacsPulling[id]=1; renderNewModel();
   setTimeout(()=>{
     NM.uploads.push({id:'PC'+(NM.uploads.length+1), pacsId:id,
-      fileName:e.exam+'（PACS 拉取）', size:e.size, upAt:'PACS 拉取', src:'PACS 拉取',
+      fileName:e.exam, size:e.size, upAt:'PACS3 导入', src:'PACS3 导入',
       modal:e.modal, part:e.part, scan:e.scan, series:e.series, thick:e.thick,
-      conf:1, manual:false, note:'已从 '+e.ae+' 拉取 · '+e.series+' 个序列已缓存到平台'});
+      conf:1, manual:false, note:'已从 '+e.ae+' 导入 · '+e.series+' 个序列已缓存到平台'});
     delete NM.pacsPulling[id]; NM.ran=false; renderNewModel();
-    toast('已从 PACS（'+e.ae+'）拉取该检查并缓存到平台，可直接用于拼接测试');
+    toast('已从 PACS3（'+e.ae+'）导入该检查并缓存到平台，可直接用于拼接测试');
   }, 1200);
 }
 function nmOnDrop(e){
@@ -2837,8 +2890,8 @@ function nmRmUpload(id){
   NM.uploads=NM.uploads.filter(x=>x.id!==id);
   if(NM.caseId===id){ NM.caseId=null; NM.ran=false; }
   renderNewModel();
-  toast('已移除'+(u.src==='PACS 拉取'?'从 PACS 拉取的检查':'本地上传的影像')+
-    (u.pacsId?'（PACS 中仍有原始记录，可重新拉取）':''));
+  toast('已移除'+(u.src==='PACS3 导入'?'从 PACS3 导入的检查':(u.src==='云导入'?'从云端导入的影像':'影像'))+
+    (u.pacsId?'（PACS3 中仍有原始记录，可重新导入）':(u.cloudId?'（云端仍有原始记录，可重新导入）':'')));
 }
 /* 人工指定（模拟医生确认识别结果） */
 function nmManualFix(id,part,thick){
@@ -3822,10 +3875,10 @@ function nmStepBody(){
 
   if(NM.step===4){
     const secs=nmSections();
-    const srcTag = s => `<span class="tag ${s==='PACS 拉取'?'purple':(s==='本地上传'?'blue':'gray')}">${s}</span>`;
+    const srcTag = s => `<span class="tag ${s==='PACS3 导入'?'purple':(s==='云导入'?'blue':'gray')}">${s}</span>`;
     const cases=nmCases().map(c=>{
       const bad=nmMatch(c), ok=bad.length===0, onSel=NM.caseId===c.id;
-      const ic = c.src==='PACS 拉取' ? '🗄 ' : (c.upload ? '📤 ' : '');
+      const ic = c.src==='PACS3 导入' ? '🗄 ' : (c.src==='云导入' ? '☁ ' : (c.upload ? '📤 ' : ''));
       return `<div class="caserow ${onSel?'on':''} ${ok?'':'bad'}" onclick="nmPickCase('${c.id}')">
         <span class="idx">${onSel?'●':'○'}</span>
         <div style="flex:1;min-width:0">
@@ -3870,25 +3923,58 @@ function nmStepBody(){
           <div class="st-name">${x.n}</div><div class="st-sub">${x.s==='done'?'完成':'待确认'}</div></div>`
         + (i<arr.length-1?'<div class="conn done"></div>':'')).join('')
     }</div>`;
-    return `<div class="card"><div class="ch">⑤ 上传影像，测试拼接输出
-        <span class="r"><button class="btn sm pri" onclick="nmRun()" ${NM.running?'disabled':''}>${NM.running?'⏳ 拼接中…':'▶ 运行拼接'}</button></span></div>
-      <div class="cb" style="padding:8px 18px 4px">
-        <div class="srctag">影像来源一 · 本地上传（拖拽或选择文件）</div>
-        <div class="upz" id="upz" ondragover="event.preventDefault();this.classList.add('drag')"
-             ondragleave="this.classList.remove('drag')" ondrop="nmOnDrop(event)">
-          <span class="upic">⬆</span>
-          <div style="flex:1;min-width:0">
-            <b>本地上传影像</b>
-
-          </div>
-          <button class="btn sm" onclick="document.getElementById('upFile').click()">选择文件</button>
-          <input type="file" id="upFile" multiple style="display:none"
-                 accept=".dcm,.zip,.nii,.nii.gz,.jpg,.jpeg,.png,application/dicom"
-                 onchange="nmOnFile(this.files)">
+    const tab = NM.srcTab || 'cloud';
+    const cloudRows = nmCloudShow().map(p=>{
+      const bad = { modal:p.modal, part:p.part, thick:p.thick, upload:true };
+      const issue = nmMatch(bad);
+      const done = nmCloudImported(p.id);
+      return `<div class="cloudrow">
+        <div style="flex:1;min-width:0">
+          <b>${p.exam}</b> <span class="mut">${p.pid} · ${p.name} · ${p.age}岁${p.sex}</span>
+          <div class="iq" style="margin-top:3px">${p.org} · ${p.date} · ${p.series} 个序列 · ${p.thick} · ${p.size} · ${p.cloud}</div>
         </div>
+        ${issue.length ? '<span class="tag orange" title="'+issue.join('；')+'">'+issue[0]+'</span>'
+                       : '<span class="tag green">满足数据需求</span>'}
+        ${done ? '<span class="tag gray">已导入</span>'
+               : `<button class="btn sm pri" onclick="nmCloudImport('${p.id}')">导入到测试</button>`}
+      </div>`;
+    }).join('') || '<div class="upempty">没有匹配的云端影像，试试调整检查号 / 患者号。</div>';
 
-        <div class="srctag" style="margin-top:18px">已上传影像${upList.length?`（${upList.length}）`:''}</div>
-        ${upRows || '<div class="upempty">尚未上传影像，拖拽 DICOM / ZIP 到上方区域，或点「选择文件」。</div>'}
+    const pacs3Rows = nmPacsShow().map(p=>{
+      const issue = nmMatch(p), done = nmPacsPulled(p.id);
+      return `<div class="pacrow">
+        <div style="flex:1;min-width:0">
+          <b>${p.exam}</b> <span class="mut">${p.pid} · ${p.name} · ${p.age}岁${p.sex}</span>
+          <div class="iq" style="margin-top:3px">${p.date} · ${p.series} 序列 · ${p.thick} · ${p.size} · ${p.ae}</div>
+        </div>
+        ${issue.length ? '<span class="tag orange" title="'+issue.join('；')+'">'+issue[0]+'</span>'
+                       : '<span class="tag green">满足数据需求</span>'}
+        ${NM.pacsPulling[p.id] ? '<span class="tag orange">⏳ 导入中…</span>'
+          : (done ? '<span class="tag gray">已导入</span>'
+          : `<button class="btn sm pri" onclick="nmPacsPull('${p.id}')">导入到测试</button>`)}
+      </div>`;
+    }).join('') || '<div class="upempty">没有匹配的检查，试试换个检查号 / 患者号。</div>';
+
+    return `<div class="card"><div class="ch">⑤ 导入影像，测试拼接输出
+        <span class="r"><button class="btn sm pri" onclick="nmRun()" ${NM.running?'disabled':''}>${NM.running?'⏳ 拼接中…':'▶ 运行拼接'}</button></span></div>
+      <div class="cb" style="padding:12px 18px 4px">
+        <div class="srcbar">
+          <span class="lb">影像来源</span>
+          <div class="srctabs">
+            <button class="stab ${tab==='cloud'?'on':''}" onclick="nmSrcTab('cloud')">云导入</button>
+            <button class="stab ${tab==='pacs3'?'on':''}" onclick="nmSrcTab('pacs3')">PACS3 导入</button>
+          </div>
+          <span class="sp"></span>
+          ${tab==='cloud'
+            ? `<input class="inp sm" id="cloudQ" value="${nmEsc(NM.cloudQ||'')}" placeholder="检查号 / 患者姓名 / 机构"
+                 style="width:230px" oninput="nmCloudQ(this.value)">`
+            : `<input class="inp sm" id="pacsQ" value="${nmEsc(NM.pacsQ||'')}" placeholder="检查号 / 患者姓名 / 检查项目"
+                 style="width:230px" oninput="nmPacsQ(this.value)">`}
+        </div>
+        ${tab==='cloud' ? cloudRows : pacs3Rows}
+
+        <div class="srctag" style="margin-top:16px">已导入影像${upList.length?`（${upList.length}）`:''}</div>
+        ${upRows || '<div class="upempty">还没有导入影像，请在上方切换「云导入」或「PACS3 导入」后导入一条。</div>'}
       </div></div>
       ${NM.ran?`
       <div class="card"><div class="ch">运行轨迹（状态与异常均来自平台标准）</div><div class="cb">${trace}
