@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.67（2026-12-08）：⑤ 影像来源只保留云导入入口（删除 PACS3 与操作提示）；运行轨迹改为 小模型→结果拼接→AIR 报告生成→输出报告，拼接节点不再显示字段数 -->
 <!-- 原型版本 V3.66（2026-12-08）：⑤ 影像来源改为入口按钮 + 弹窗选择（云导入 / PACS3 导入），不再在页面上直出列表 -->
 <!-- 原型版本 V3.65（2026-12-08）：测试输出影像来源改为「云导入 / PACS3 导入」两种，屏蔽本地上传 -->
 <!-- 原型版本 V3.64（2026-12-08）：④ 卡片头改为左对齐，模型名称紧接编号（④-1 XXX 肺结节） -->
@@ -4092,9 +4093,8 @@ function nmStepBody(){
           : `<button class="btn sm" onclick="nmPacsPull('${p.id}')">⤓ 拉取到平台</button>`)}
       </div>`).join('');
     const trace = !NM.ran ? '' : `<div class="pipe">${
-      [{n:'AIR 报告生成',s:'done'},{n:'数据匹配分发',s:'done'}]
-      .concat(NM.sel.map(id=>({n:nmSmall(id).name,s:'done'})))
-      .concat([{n:'结果拼接（'+rows.filter(r=>r.on).length+' 字段' + '）',s:'done'},{n:'输出报告',s:'run'}])
+      NM.sel.map(id=>({n:nmSmall(id).name,s:'done'}))
+      .concat([{n:'结果拼接',s:'done'},{n:'AIR 报告生成',s:'done'},{n:'输出报告',s:'run'}])
       .map((x,i,arr)=>`<div class="stage ${x.s}"><div class="st-ico">${x.s==='done'?'✓':'⇄'}</div>
           <div class="st-name">${x.n}</div><div class="st-sub">${x.s==='done'?'完成':'待确认'}</div></div>`
         + (i<arr.length-1?'<div class="conn done"></div>':'')).join('')
@@ -4104,13 +4104,10 @@ function nmStepBody(){
       <div class="srcbar">
         <span class="lb">影像来源</span>
         <button class="srcbtn" onclick="nmOpenSrc('cloud')"><span class="ic">☁</span>云导入</button>
-        <button class="srcbtn" onclick="nmOpenSrc('pacs3')"><span class="ic">🗄</span>PACS3 导入</button>
-        <span class="sp"></span>
-        <span class="mut" style="font-size:12px">点击来源按钮，在弹出的窗口中选择要导入的检查</span>
       </div>
       <div class="cb" style="padding:14px 18px 6px">
         <div class="srctag">已导入影像${upList.length?`（${upList.length}）`:''}</div>
-        ${upRows || '<div class="upempty">还没有导入影像，点上方「云导入」或「PACS3 导入」从弹窗中选择检查。</div>'}
+        ${upRows || '<div class="upempty">还没有导入影像，点上方「云导入」从弹窗中选择检查。</div>'}
       </div></div>
       ${NM.ran?`
       <div class="card"><div class="ch">运行轨迹（状态与异常均来自平台标准）</div><div class="cb">${trace}
