@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.60（2026-12-08）：清除基础 AIR 的提示文案改为「已清除选择」 -->
 <!-- 原型版本 V3.59（2026-12-08）：步骤②基础 AIR 改为必选（移除不绑定分支与「非必选·可不绑定」提示）；AIR 表删除「拼接应用」「状态」两列；「模态·部位」拆为「模态」「部位」两列；发布校验新增「基础 AIR」项 -->
 <!-- 原型版本 V3.58（2026-10-28）：模型编码改为系统自动生成（MIIA-{类型码}-{YYMMDD}-{3位流水}）；删除「版本」「适用检查项目」「模态」三个字段，适用检查项目与模态改为随基础 AIR 自动带出；删除步骤②的「该 AIR 的报告输出结构」模块 -->
 <title>MIIA-AI·模型中心</title>
@@ -2688,7 +2689,7 @@ function nmSetAir(id){
   nmDefaultSplice();
   renderNewModel();
   toast(a ? ('已选择基础 AIR：'+a.name+' '+a.ver+' · 已重置拼接配置与报告编辑')
-          : '已清除基础 AIR：本模型不绑定 AIR 基底');
+          : '已清除选择');
 }
 function nmToggle(id){
   const i=NM.sel.indexOf(id);
