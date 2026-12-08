@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.71（2026-12-08）：默认落地页改为「模型列表」（首屏不再直接进创建流程） -->
 <!-- 原型版本 V3.70（2026-12-08）：删除左侧「创建模型」菜单，统一从模型列表右上「＋ 新建模型」进入；创建流程页头新增「← 返回列表」，面包屑显示 模型中心/模型列表/新建模型 且 模型列表 可点回；菜单高亮落到 模型列表 -->
 <!-- 原型版本 V3.69（2026-12-08）：云导入弹窗 ×/取消/遮罩可关闭；删除「数据需求」列，新增「检查项目」列（设备之后） -->
 <!-- 原型版本 V3.68（2026-12-08）：云导入弹窗按现有系统版式重做——两行表头（列名+列内筛选）、机构/设备/姓名/患者号/检查号/检查时间/上传时间/UID/数据需求/操作、全选、分页与条数、前往 -->
@@ -1121,7 +1122,7 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 </div>
 
 <!-- ============ 0 模型列表 ============ -->
-<div class="page" id="pg-models">
+<div class="page on" id="pg-models">
   <div class="wrap">
     <div class="ph"><h2>📋 模型列表</h2>
       <div class="r"><button class="btn sm pri" onclick="nmNewModel()">＋ 新建模型</button></div></div>
@@ -1130,7 +1131,7 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 </div>
 
 <!-- ============ 1 创建模型 ============ -->
-<div class="page on" id="pg-newmodel">
+<div class="page" id="pg-newmodel">
   <div class="wrap" id="nmWrap"></div>
 </div>
 
@@ -4346,7 +4347,7 @@ function renderExLib(){
 
 /* init */
 renderMenu();
-goView('newmodel');
+goView('models');
 console.log('MIIA-AI 原型 V3.12 已加载（链接标题 = MIIA-AI·模型中心）');
 
 </script>
