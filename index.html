@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.72（2026-12-08）：创建态步骤条改为逐级解锁——未完成当前步不可跳步；编辑态步骤全可点 -->
 <!-- 原型版本 V3.71（2026-12-08）：默认落地页改为「模型列表」（首屏不再直接进创建流程） -->
 <!-- 原型版本 V3.70（2026-12-08）：删除左侧「创建模型」菜单，统一从模型列表右上「＋ 新建模型」进入；创建流程页头新增「← 返回列表」，面包屑显示 模型中心/模型列表/新建模型 且 模型列表 可点回；菜单高亮落到 模型列表 -->
 <!-- 原型版本 V3.69（2026-12-08）：云导入弹窗 ×/取消/遮罩可关闭；删除「数据需求」列，新增「检查项目」列（设备之后） -->
@@ -910,6 +911,10 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 .pgt2 .pgsel{height:26px;border:1px solid #DCE6F5;border-radius:5px;font-size:12px;font-family:inherit;padding:0 4px}
 .pgt2 .go{display:flex;align-items:center;gap:4px}
 .pgt2 .goi{width:38px;height:26px;border:1px solid #DCE6F5;border-radius:5px;text-align:center;font-size:12px;font-family:inherit}
+
+/* ===== V3.72 步骤条门禁：未解锁步骤不可点 ===== */
+.nmstep.lock{opacity:.55;cursor:not-allowed;filter:grayscale(.35)}
+.nmstep.lock:hover{border-color:#DCE6F5;background:#fff}
 </style>
 
 </head>
@@ -2869,6 +2874,33 @@ function nmParaReset(sec){
 }
 
 /* ---- 交互 ---- */
+/* 每一步离开前的必做项；返回空串表示可离开 */
+function nmGateMsg(i){
+  if(i===0 && !String(NM.name||'').trim()) return '请先填写模型名称';
+  if(i===1 && !NM.airId) return '请先选择基础 AIR 作为报告基底';
+  if(i===2 && !NM.sel.length) return '请至少选择 1 个第三方小模型';
+  if(i===4){
+    if(!NM.uploads.length) return '请先导入 1 条测试影像';
+    if(!NM.ran) return '请先运行拼接，确认输出结果';
+  }
+  return '';
+}
+/* 步骤条点击：编辑态全部可点；新建态只能回退，前进必须逐级且满足当前步必做项 */
+function nmGoStep(i){
+  const t = Math.max(0, Math.min(NM_STEPS.length-1, i));
+  if(NM.mode==='edit'){ NM.step=t; renderNewModel(); return; }
+  if(t<=NM.step){ NM.step=t; renderNewModel(); return; }
+  if(t>NM.step+1){ toast('请按顺序完成：先做完第 '+(NM.step+1)+' 步再往后'); return; }
+  nmNextStep();
+}
+/* 下一步：先过当前步门禁 */
+function nmNextStep(){
+  const m = nmGateMsg(NM.step);
+  if(m){ toast(m); return; }
+  if(NM.step>=NM_STEPS.length-1) return;
+  NM.step++; renderNewModel();
+}
+function nmPrevStep(){ if(NM.step>0){ NM.step--; renderNewModel(); } }
 function nmGo(i){ const t=Math.max(0,Math.min(NM_STEPS.length-1,i)); if(t>=2 && !NM.airId){ toast('请先选择基础 AIR 作为报告基底'); NM.step=1; renderNewModel(); return; } NM.step=t; renderNewModel(); }
 function nmSetAir(id){
   if(NM.airId===id) return;
@@ -2936,7 +2968,7 @@ function nmDefaultSplice(){
   nmConflicts().forEach(c=>{ if(!NM.prio[c.ph]) NM.prio[c.ph]='merge'; });
 }
 function nmReset(){
-  NM=Object.assign(NM,{step:0, airId:'AIR01', sel:['P01','P02'], pick:{}, slot:{}, prio:{},
+  NM=Object.assign(NM,{step:0, airId:'', sel:[], pick:{}, slot:{}, prio:{},
     exams:['胸部 CT'], modals:['CT'], msOpen:null,
     desc:'以胸部 AIR 报告为基底，把第三方小模型的检出 / 量化结果拼进「影像所见」与「诊断意见」',
     caseId:null, ran:false, running:false, sec:{findings:[],impression:[]}, editing:null, exSeq:0,
@@ -3223,6 +3255,7 @@ function nmNewModel(){
   NM.mode = 'new'; NM.editId = null; NM.editVer = '';
   goView('newmodel');
   NM.name = ''; NM.code = nmGenCode(); NM.desc = '';
+  NM.airId = ''; NM.uploads = [];
   NM.sel = []; NM.pick = {}; NM.slot = {}; NM.prio = {};
   NM.rules = {}; NM.rout = {}; NM.rerr = {}; NM.moff = {};
   NM.corpusCode = null; NM.corpusOut = null; NM.corpusErr = null;
@@ -4257,15 +4290,17 @@ function renderNewModel(){
         <button class="btn sm" onclick="nmReset()">↺ 重置</button>
         <button class="btn sm pri" onclick="nmPublish()">✔ 发布模型</button></div></div>
     <div class="card" style="margin-bottom:14px"><div class="cb" style="padding:12px 18px">
-      <div class="nmsteps">${NM_STEPS.map((s,i)=>
-        `<div class="nmstep ${i===NM.step?'on':''} ${i<NM.step?'done':''}" onclick="nmGo(${i})">
-           <span class="n">${i<NM.step?'✓':(i+1)}</span>${s}</div>`).join('<span class="nmarr">→</span>')}</div>
+      <div class="nmsteps">${NM_STEPS.map((s,i)=>{
+        const lock = (NM.mode!=='edit') && i>NM.step+1;
+        const ttl = NM.mode==='edit' ? '点击切到该步骤' : (lock ? '需先完成前面的步骤' : (i<=NM.step?'返回该步骤':'进入下一步'));
+        return `<div class="nmstep ${i===NM.step?'on':''} ${i<NM.step?'done':''} ${lock?'lock':''}" title="${ttl}" onclick="nmGoStep(${i})">
+           <span class="n">${i<NM.step?'✓':(i+1)}</span>${s}</div>`;}).join('<span class="nmarr">→</span>')}</div>
     </div></div>
     ${nmNoAirBar()}
     ${nmStepBody()}
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
-      ${NM.step>0?`<button class="btn" onclick="nmGo(${NM.step-1})">← 上一步</button>`:''}
-      ${NM.step<NM_STEPS.length-1?`<button class="btn pri" onclick="nmGo(${NM.step+1})">下一步 →</button>`:''}
+      ${NM.step>0?`<button class="btn" onclick="nmPrevStep()">← 上一步</button>`:''}
+      ${NM.step<NM_STEPS.length-1?`<button class="btn pri" onclick="nmNextStep()">下一步 →</button>`:''}
     </div>`;
   $('#nmWrap').innerHTML=h;
 }
