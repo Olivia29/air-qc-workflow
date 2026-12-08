@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.70（2026-12-08）：删除左侧「创建模型」菜单，统一从模型列表右上「＋ 新建模型」进入；创建流程页头新增「← 返回列表」，面包屑显示 模型中心/模型列表/新建模型 且 模型列表 可点回；菜单高亮落到 模型列表 -->
 <!-- 原型版本 V3.69（2026-12-08）：云导入弹窗 ×/取消/遮罩可关闭；删除「数据需求」列，新增「检查项目」列（设备之后） -->
 <!-- 原型版本 V3.68（2026-12-08）：云导入弹窗按现有系统版式重做——两行表头（列名+列内筛选）、机构/设备/姓名/患者号/检查号/检查时间/上传时间/UID/数据需求/操作、全选、分页与条数、前往 -->
 <!-- 原型版本 V3.67（2026-12-08）：⑤ 影像来源只保留云导入入口（删除 PACS3 与操作提示）；运行轨迹改为 小模型→结果拼接→AIR 报告生成→输出报告，拼接节点不再显示字段数 -->
@@ -1331,7 +1332,6 @@ const IC={
    需要恢复时把下方注释掉的 4 行加回 MENU 即可。 */
 const MENU=[
   {t:'模型中心', ic:'cube', sub:[
-    {v:'newmodel', t:'创建模型'},
     {v:'models',   t:'模型列表'},
     {v:'prod',     t:'AI 工具库'},
     {v:'lib',      t:'标准能力字段库'}
@@ -1370,6 +1370,10 @@ function renderMenu(){
   }));
 }
 function crumbOf(v){
+  if(v==='newmodel')
+    return `<b>模型中心</b> <span style="color:#C3CBD8">/</span> `
+      + `<a href="javascript:;" onclick="goView('models')" style="color:#0B63CE;text-decoration:none">模型列表</a> `
+      + `<span style="color:#C3CBD8">/</span> <span id="crumbCur">新建模型</span>`;
   const sub=MENU.find(m=>m.sub&&m.sub.some(s=>s.v===v));
   if(sub) return `<b>${sub.t}</b> <span style="color:#C3CBD8">/</span> ${sub.sub.find(s=>s.v===v).t}`;
   const top=MENU.find(m=>m.v===v);
@@ -1383,9 +1387,12 @@ function goView(v){
   /* 目标页在某分组下 → 自动展开该分组 */
   const grp=MENU.find(m=>m.sub&&m.sub.some(s=>s.v===v));
   if(grp && openGroups.indexOf(grp.t)<0){ openGroups.push(grp.t); renderMenu(); }
-  $$('#menu .mi[data-v]').forEach(n=>n.classList.toggle('on',n.dataset.v===v));
-  $$('#menu .si').forEach(n=>n.classList.toggle('on',n.dataset.v===v));
+  const mv = (v==='newmodel') ? 'models' : v;
+  if(v==='newmodel' && openGroups.indexOf('模型中心')<0){ openGroups.push('模型中心'); renderMenu(); }
+  $$('#menu .mi[data-v]').forEach(n=>n.classList.toggle('on',n.dataset.v===mv));
+  $$('#menu .si').forEach(n=>n.classList.toggle('on',n.dataset.v===mv));
   $('#crumb').innerHTML=crumbOf(v);
+  if(v==='newmodel'){ const cc=$('#crumbCur'); if(cc) cc.textContent = (NM && NM.mode==='edit') ? '编辑模型' : '新建模型'; }
   $('#content').scrollTop=0;
   if(v==='over') renderOver();
   if(v==='prod') renderProd();
@@ -3213,7 +3220,7 @@ function nmLoadCfg(cfg){
 }
 function nmNewModel(){
   NM.mode = 'new'; NM.editId = null; NM.editVer = '';
-  if($('#pg-models') && $('#pg-models').classList.contains('on')) goView('newmodel');
+  goView('newmodel');
   NM.name = ''; NM.code = nmGenCode(); NM.desc = '';
   NM.sel = []; NM.pick = {}; NM.slot = {}; NM.prio = {};
   NM.rules = {}; NM.rout = {}; NM.rerr = {}; NM.moff = {};
@@ -4245,8 +4252,7 @@ function renderNewModel(){
   const a=nmAir(), rows=nmRows(), on=rows.filter(r=>r.on), conf=nmConflicts(), st=nmEditStat();
   if(NM.step===3 || NM.step===4 || NM.step===5) nmSyncSections();
   let h=`<div class="ph"><h2>🧬 ${NM.mode==='edit' ? '编辑模型' : '创建模型'}${NM.mode==='edit' && NM.editVer ? ' · '+NM.editVer : ''}</h2>
-      <div class="r"><button class="btn sm" onclick="goView('models')">☰ 模型列表</button>
-        <button class="btn sm" onclick="nmNewModel()">＋ 新建模型</button>
+      <div class="r"><button class="btn sm" onclick="goView('models')">← 返回列表</button>
         <button class="btn sm" onclick="nmReset()">↺ 重置</button>
         <button class="btn sm pri" onclick="nmPublish()">✔ 发布模型</button></div></div>
     <div class="card" style="margin-bottom:14px"><div class="cb" style="padding:12px 18px">
