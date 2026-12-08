@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.68（2026-12-08）：云导入弹窗按现有系统版式重做——两行表头（列名+列内筛选）、机构/设备/姓名/患者号/检查号/检查时间/上传时间/UID/数据需求/操作、全选、分页与条数、前往 -->
 <!-- 原型版本 V3.67（2026-12-08）：⑤ 影像来源只保留云导入入口（删除 PACS3 与操作提示）；运行轨迹改为 小模型→结果拼接→AIR 报告生成→输出报告，拼接节点不再显示字段数 -->
 <!-- 原型版本 V3.66（2026-12-08）：⑤ 影像来源改为入口按钮 + 弹窗选择（云导入 / PACS3 导入），不再在页面上直出列表 -->
 <!-- 原型版本 V3.65（2026-12-08）：测试输出影像来源改为「云导入 / PACS3 导入」两种，屏蔽本地上传 -->
@@ -884,6 +885,28 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 .picktb .cbx.on:after{content:'';position:absolute;left:4px;top:1px;width:4px;height:8px;border:2px solid #fff;border-top:0;border-left:0;transform:rotate(42deg)}
 .pickempty{padding:36px 0;text-align:center;color:#9AA4B2;font-size:12.5px}
 .srcmodal .tbwrap{max-height:52vh;overflow:auto;border:1px solid #EEF3FA;border-radius:8px}
+
+/* ===== V3.68 云导入弹窗（对齐现有系统版式）===== */
+.modal.srcmodal{width:min(1320px,96vw);max-width:96vw}
+.srcmodal .mb{padding:10px 18px 6px}
+.picktb.pt2 th{padding:8px 8px;font-size:12px}
+.picktb.pt2 td{padding:7px 8px;font-size:12px}
+.picktb.pt2 thead tr.ftr th{padding:5px 6px;background:#FBFCFE;border-bottom:1px solid #E3ECF9;font-weight:400}
+.picktb.pt2 .hinp{height:26px;font-size:12px;border-radius:5px}
+.picktb.pt2 .dr{display:flex;align-items:center;gap:3px}
+.picktb.pt2 .dr input{width:64px;padding:0 4px}
+.picktb.pt2 .dr span{color:#B9C3D4;font-size:11px}
+.picktb .uidc{font-size:11px;color:#86909C}
+.pgt2{display:flex;align-items:center;gap:6px;padding:10px 2px 4px;font-size:12px;color:#62779E}
+.pgt2 .sp{flex:1}
+.pgt2 .pgb{min-width:26px;height:26px;border:1px solid #DCE6F5;background:#fff;border-radius:5px;
+  font-size:12px;color:#4E5969;cursor:pointer;padding:0 6px;font-family:inherit}
+.pgt2 .pgb.on{background:#0B63CE;border-color:#0B63CE;color:#fff}
+.pgt2 .pgb:disabled{opacity:.45;cursor:not-allowed}
+.pgt2 .dots{color:#B9C3D4}
+.pgt2 .pgsel{height:26px;border:1px solid #DCE6F5;border-radius:5px;font-size:12px;font-family:inherit;padding:0 4px}
+.pgt2 .go{display:flex;align-items:center;gap:4px}
+.pgt2 .goi{width:38px;height:26px;border:1px solid #DCE6F5;border-radius:5px;text-align:center;font-size:12px;font-family:inherit}
 </style>
 
 </head>
@@ -2361,24 +2384,65 @@ const PACS=[
   exam:'胸部 CT 增强', date:'2026-08-19', scan:'增强', series:3, thick:'1.25mm',
   size:'354 MB', ae:'PACS_CT_03', st:'可用'}
 ];
-/* ===== V3.65 云平台影像（供测试输出「云导入」使用）===== */
-const CLOUD=[
- {id:'C1', pid:'P4521', name:'李建国', sex:'男', age:58, modal:'CT', part:'胸部',
-  exam:'胸部 CT 平扫', date:'2026-11-26', scan:'平扫', series:2, thick:'1.0mm',
-  size:'214 MB', org:'湘潭市中心医院', cloud:'天翼云（华东）'},
- {id:'C2', pid:'P4388', name:'王丽华', sex:'女', age:46, modal:'CT', part:'胸部',
-  exam:'胸部 CT 增强', date:'2026-11-24', scan:'增强', series:3, thick:'1.25mm',
-  size:'386 MB', org:'湘潭市第一人民医院', cloud:'天翼云（华东）'},
- {id:'C3', pid:'P3977', name:'陈志强', sex:'男', age:63, modal:'CT', part:'胸部',
-  exam:'胸部 CT 平扫', date:'2026-11-20', scan:'平扫', series:1, thick:'5mm',
-  size:'88 MB', org:'湘潭县人民医院', cloud:'天翼云（华中）'},
- {id:'C4', pid:'P3760', name:'周敏',   sex:'女', age:39, modal:'CT', part:'颅脑',
-  exam:'颅脑 CT 平扫', date:'2026-11-18', scan:'平扫', series:1, thick:'1.0mm',
-  size:'132 MB', org:'湘乡市人民医院', cloud:'天翼云（华中）'},
- {id:'C5', pid:'P3511', name:'黄海涛', sex:'男', age:51, modal:'DR', part:'胸部',
-  exam:'胸部 DR 正侧位', date:'2026-11-15', scan:'正侧位', series:1, thick:'—',
-  size:'24 MB', org:'韶山市人民医院', cloud:'天翼云（华中）'}
+/* ===== V3.68 云平台影像（云导入弹窗数据源：60 条，含设备/患者号/检查号/时间/UID）===== */
+const CLOUD_SEED=[
+ {org:'华西成都双流第一人民医院', dev:'CT', name:'张宇熙', pid:'0000522391', examNo:'CT01342844',
+  modal:'CT', part:'胸部', exam:'胸部 CT 平扫', scan:'平扫', series:2, thick:'1.0mm', size:'214 MB',
+  cloud:'天翼云（华东）', studyAt:'2026-08-05 13:35:13', upAt:'2026-08-05 14:02:41',
+  uid:'1.2.840.40823.1.1.1.20260805133513.1001'},
+ {org:'双流第一人民医院', dev:'CT', name:'李青路', pid:'0001555641', examNo:'CT01342845',
+  modal:'CT', part:'胸部', exam:'胸部 CT 增强', scan:'增强', series:3, thick:'1.25mm', size:'386 MB',
+  cloud:'天翼云（华东）', studyAt:'2026-08-05 10:12:07', upAt:'2026-08-05 10:40:22',
+  uid:'1.2.840.40823.1.1.1.20260805101207.1002'},
+ {org:'湘潭市中心医院', dev:'CT', name:'邹代军', pid:'0001555642', examNo:'CT01342846',
+  modal:'CT', part:'胸部', exam:'胸部 CT 平扫', scan:'平扫', series:1, thick:'5mm', size:'88 MB',
+  cloud:'天翼云（华中）', studyAt:'2026-08-04 16:48:30', upAt:'2026-08-04 17:05:11',
+  uid:'1.2.840.40823.1.1.1.20260804164830.1003'},
+ {org:'湘潭市第一人民医院', dev:'CT', name:'张显杰', pid:'0001555643', examNo:'CT01342847',
+  modal:'CT', part:'颅脑', exam:'颅脑 CT 平扫', scan:'平扫', series:1, thick:'1.0mm', size:'132 MB',
+  cloud:'天翼云（华中）', studyAt:'2026-08-04 09:21:55', upAt:'2026-08-04 09:50:02',
+  uid:'1.2.840.40823.1.1.1.20260804092155.1004'},
+ {org:'韶山市人民医院', dev:'DR', name:'耿江萍', pid:'0001555644', examNo:'DX01034594',
+  modal:'DR', part:'胸部', exam:'胸部 DR 正侧位', scan:'正侧位', series:1, thick:'—', size:'24 MB',
+  cloud:'天翼云（华中）', studyAt:'2026-08-03 15:02:18', upAt:'2026-08-03 15:20:39',
+  uid:'1.2.840.40823.1.1.1.20260803150218.1005'}
 ];
+const CLOUD_ORGS=['华西成都双流第一人民医院','双流第一人民医院','湘潭市中心医院','湘潭市第一人民医院',
+                  '湘潭县人民医院','湘乡市人民医院','韶山市人民医院','湘潭市中医医院'];
+const CLOUD_NAMES=['郑启米','徐红莲','邱仕英','蒋桂萍','文红梅','何建国','王丽华','陈志强','周敏','黄海涛'];
+const CLOUD_EXAMS=[
+  {modal:'CT',part:'胸部',exam:'胸部 CT 平扫',scan:'平扫',series:2,thick:'1.0mm'},
+  {modal:'CT',part:'胸部',exam:'胸部 CT 增强',scan:'增强',series:3,thick:'1.25mm'},
+  {modal:'CT',part:'胸部',exam:'胸部 CT 平扫',scan:'平扫',series:1,thick:'5mm'},
+  {modal:'CT',part:'颅脑',exam:'颅脑 CT 平扫',scan:'平扫',series:1,thick:'1.0mm'},
+  {modal:'MR',part:'颅脑',exam:'颅脑 MR 平扫',scan:'平扫',series:5,thick:'5mm'},
+  {modal:'DR',part:'胸部',exam:'胸部 DR 正侧位',scan:'正侧位',series:1,thick:'—'}
+];
+const CLOUD = (function(){
+  const out = CLOUD_SEED.slice();
+  for(let k = out.length; k < 60; k++){
+    const e = CLOUD_EXAMS[k % CLOUD_EXAMS.length];
+    const d = String(28 - (k % 26)).padStart(2,'0');
+    const hh = String(8 + (k % 10)).padStart(2,'0');
+    const mm = String((k * 7) % 60).padStart(2,'0');
+    const dev = e.modal === 'DR' ? 'DR' : e.modal;
+    out.push({
+      org: CLOUD_ORGS[k % CLOUD_ORGS.length],
+      dev: dev,
+      name: CLOUD_NAMES[k % CLOUD_NAMES.length],
+      pid: '0000' + String(522400 + k),
+      examNo: (dev === 'DR' ? 'DX' : dev) + '01' + String(342800 + k),
+      modal: e.modal, part: e.part, exam: e.exam, scan: e.scan,
+      series: e.series, thick: e.thick,
+      size: (60 + (k * 13) % 380) + ' MB',
+      cloud: k % 2 ? '天翼云（华中）' : '天翼云（华东）',
+      studyAt: '2026-07-' + d + ' ' + hh + ':' + mm + ':12',
+      upAt:    '2026-07-' + d + ' ' + hh + ':' + String((+mm + 18) % 60).padStart(2,'0') + ':47',
+      uid: '1.2.840.40823.1.1.1.202607' + d + hh + mm + '12.' + (1006 + k)
+    });
+  }
+  return out.map((c,idx)=>Object.assign({id:'C'+(idx+1)}, c));
+})();
 const PACS_AE=[['PACS_CT_01','胸部 CT'],['PACS_CT_02','胸部 CT'],['PACS_MR_01','颅脑 MR'],['PACS_CT_03','胸部 CT']];
 
 /* 基本信息里两个多选下拉的候选项 */
@@ -2881,131 +2945,152 @@ function nmCases(){
     pacsId:u.pacsId||null})));
 }
 /* ---- PACS / 平台归档拉取（第三个影像来源） ---- */
-function nmCloudShow(){
-  const q=(NM.cloudQ||'').trim().toLowerCase();
-  if(!q) return CLOUD;
-  return CLOUD.filter(c=>(c.pid+c.name+c.exam+c.modal+c.part+c.org).toLowerCase().indexOf(q)>=0);
-}
-function nmCloudQ(v){ NM.cloudQ=v; renderNewModel();
-  const el=document.getElementById('cloudQ'); if(el){ el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
-function nmCloudImported(id){ return NM.uploads.some(u=>u.cloudId===id); }
-function nmCloudImport(id){
-  const e=CLOUD.find(x=>x.id===id); if(!e) return;
-  if(nmCloudImported(id)){ toast('该影像已在下方列表中'); return; }
-  NM.uploads.push({ id:'CL'+(NM.uploads.length+1), cloudId:id,
-    fileName:e.exam, size:e.size, upAt:'云导入', src:'云导入',
-    modal:e.modal, part:e.part, scan:e.scan, series:e.series, thick:e.thick,
-    conf:1, manual:false, note:'已从「'+e.cloud+'」导入 · '+e.org });
-  if(!NM.caseId) NM.caseId=NM.uploads[NM.uploads.length-1].id;
-  const tb=(NM.srcTab==='cloud'); renderNewModel();
-  toast('已导入：'+e.exam+'（'+e.org+'）');
-}
-/* ===== V3.66 影像来源弹窗（云导入 / PACS3 导入） ===== */
 function nmOpenSrc(mode){
   NM.srcMode = mode;
-  NM.srcF = { org:'', modal:'', q:'' };
-  NM.srcPick = {};
-  const m = document.getElementById('mkSrc');
-  document.getElementById('srcTitle').textContent = mode==='cloud' ? '云导入' : 'PACS3 导入';
-  document.getElementById('srcSub').textContent = mode==='cloud'
-    ? '从云平台选择检查导入到测试' : '从 PACS3 中选择检查导入到测试';
+  NM.srcF = { org:'', dev:'', name:'', pid:'', examNo:'', uid:'', dFrom:'', dTo:'', uFrom:'', uTo:'' };
+  NM.srcPick = {}; NM.srcPage = 1; NM.srcSize = 10;
+  document.getElementById('srcTitle').textContent = '云导入';
+  document.getElementById('srcSub').textContent = '从云平台选择检查导入到测试';
   nmSrcRender();
-  m.classList.add('show');
+  document.getElementById('mkSrc').classList.add('show');
 }
 function nmSrcClose(){ document.getElementById('mkSrc').classList.remove('show'); }
-function nmSrcRows(){
-  const f = NM.srcF || {}, q = (f.q||'').trim().toLowerCase();
-  if(NM.srcMode==='cloud'){
-    return CLOUD.filter(p=>{
-      if(f.org && p.org!==f.org) return false;
-      if(f.modal && p.modal!==f.modal) return false;
-      if(q && (p.pid+p.name+p.exam+p.org).toLowerCase().indexOf(q)<0) return false;
-      return true;
-    });
-  }
-  return PACS.filter(p=>{
-    if(f.modal && p.modal!==f.modal) return false;
-    if(q && (p.pid+p.name+p.exam+p.ae).toLowerCase().indexOf(q)<0) return false;
-    return true;
-  });
-}
-function nmSrcRender(){
-  const cloud = NM.srcMode==='cloud';
-  const f = NM.srcF || {};
-  const orgs = cloud ? [...new Set(CLOUD.map(p=>p.org))] : [];
-  const modals = [...new Set((cloud?CLOUD:PACS).map(p=>p.modal))];
-  const opt = (arr,cur)=>'<option value="">全部</option>'+arr.map(v=>`<option value="${v}"${cur===v?' selected':''}>${v}</option>`).join('');
-  document.getElementById('srcFilters').innerHTML =
-      (cloud ? `<div class="fi"><label>机构</label><select class="sel" style="width:170px"
-           onchange="NM.srcF.org=this.value;nmSrcRender()">${opt(orgs,f.org)}</select></div>` : '')
-    + `<div class="fi"><label>模态</label><select class="sel" style="width:92px"
-           onchange="NM.srcF.modal=this.value;nmSrcRender()">${opt(modals,f.modal)}</select></div>`
-    + `<div class="fi"><label>${cloud?'检查号 / 患者 / 机构':'检查号 / 患者 / AE'}</label>
-         <input class="inp" style="width:210px" placeholder="请输入" value="${nmEsc(f.q||'')}"
-           oninput="NM.srcF.q=this.value;nmSrcRender()"></div>`
-    + `<span class="sp"></span><button class="btn sm" onclick="NM.srcF={org:'',modal:'',q:''};nmSrcRender()">重置</button>`;
-
-  const rows = nmSrcRows();
-  const imported = id => cloud ? nmCloudImported(id) : nmPacsPulled(id);
-  const body = rows.length ? rows.map(p=>{
-    const on = !!NM.srcPick[p.id];
-    const issue = nmMatch(p);
-    const dis = imported(p.id);
-    return `<tr class="${on?'on':''}">
-      <td style="width:40px">${dis ? '<span class="mut" style="font-size:11.5px">已导入</span>'
-        : `<span class="cbx ${on?'on':''}" onclick="NM.srcPick['${p.id}']=!NM.srcPick['${p.id}'];nmSrcRender()"></span>`}</td>
-      <td><b>${nmEsc(p.exam)}</b>${issue.length?'':''}</td>
-      <td>${p.pid} · ${nmEsc(p.name)} · ${p.age}岁${p.sex}</td>
-      ${cloud ? `<td>${nmEsc(p.org)}</td>` : `<td>${p.ae}</td>`}
-      <td class="mut">${p.date}</td>
-      <td class="mut">${p.series} 序列 · ${p.thick}</td>
-      <td class="mut">${p.size}</td>
-      ${cloud ? `<td class="mut">${nmEsc(p.cloud)}</td>` : '<td></td>'}
-      <td>${issue.length ? '<span class="tag orange" title="'+issue.join('；')+'">'+issue[0]+'</span>'
-                          : '<span class="tag green">满足数据需求</span>'}</td>
-    </tr>`;
-  }).join('') : `<tr><td colspan="${cloud?9:8}" class="pickempty">没有匹配的数据，试试调整筛选条件</td></tr>`;
-
-  document.getElementById('srcTableWrap').innerHTML = `<div class="tbwrap">
-    <table class="picktb"><thead><tr>
-      <th style="width:40px"></th><th>检查项目</th><th>患者</th>
-      <th>${cloud?'机构':'PACS AE'}</th><th>检查日期</th><th>序列 / 层厚</th><th>大小</th>
-      ${cloud?'<th>云平台</th>':'<th></th>'}<th>数据需求</th>
-    </tr></thead><tbody>${body}</tbody></table></div>
-    <div class="pickfoot" style="padding-top:8px">共 ${rows.length} 条</div>`;
-
-  const n = Object.keys(NM.srcPick).filter(k=>NM.srcPick[k]).length;
-  document.getElementById('srcSelCnt').textContent = '已选 ' + n + ' 条';
-  document.getElementById('srcOk').disabled = !n;
-  document.getElementById('srcOk').textContent = n ? ('确认导入（'+n+'）') : '确认导入';
-}
+function nmCloudImported(id){ return NM.uploads.some(u=>u.cloudId===id); }
 function nmSrcConfirm(){
   const ids = Object.keys(NM.srcPick).filter(k=>NM.srcPick[k]);
   if(!ids.length){ toast('请至少选择 1 条'); return; }
-  const cloud = NM.srcMode==='cloud';
   let first = null;
   ids.forEach(id=>{
-    if(cloud){
-      const e = CLOUD.find(x=>x.id===id); if(!e) return;
-      const u = { id:'CL'+id+'_'+Date.now().toString().slice(-4), cloudId:id, fileName:e.exam,
-        size:e.size, upAt:'云导入', src:'云导入', modal:e.modal, part:e.part, scan:e.scan,
-        series:e.series, thick:e.thick, conf:1, manual:false,
-        note:'已从「'+e.cloud+'」导入 · '+e.org };
-      NM.uploads.push(u); if(!first) first = u.id;
-    } else {
-      const e = PACS.find(x=>x.id===id); if(!e) return;
-      const u = { id:'PC'+id+'_'+Date.now().toString().slice(-4), pacsId:id, fileName:e.exam,
-        size:e.size, upAt:'PACS3 导入', src:'PACS3 导入', modal:e.modal, part:e.part, scan:e.scan,
-        series:e.series, thick:e.thick, conf:1, manual:false,
-        note:'已从 '+e.ae+' 导入 · '+e.series+' 个序列已缓存到平台' };
-      NM.uploads.push(u); if(!first) first = u.id;
-    }
+    const e = CLOUD.find(x=>x.id===id); if(!e) return;
+    const u = { id:'CL'+id+'_'+Date.now().toString().slice(-4), cloudId:id, fileName:e.exam,
+      size:e.size, upAt:'云导入', src:'云导入', modal:e.modal, part:e.part, scan:e.scan,
+      series:e.series, thick:e.thick, conf:1, manual:false,
+      note:'已从「'+e.cloud+'」导入 · '+e.org };
+    NM.uploads.push(u); if(!first) first = u.id;
   });
   if(!NM.caseId && first) NM.caseId = first;
   NM.ran = false;
   nmSrcClose();
   renderNewModel();
   toast('已导入 ' + ids.length + ' 条影像，可在下方列表选择一条运行拼接');
+}
+function nmSrcRowsAll(){
+  const f = NM.srcF || {};
+  const has = v => String(v||'').trim().length > 0;
+  return CLOUD.filter(p=>{
+    if(f.org && p.org !== f.org) return false;
+    if(f.dev && p.dev !== f.dev) return false;
+    if(has(f.name)   && p.name.indexOf(f.name) < 0) return false;
+    if(has(f.pid)    && p.pid.indexOf(f.pid) < 0) return false;
+    if(has(f.examNo) && p.examNo.toLowerCase().indexOf(f.examNo.toLowerCase()) < 0) return false;
+    if(has(f.uid)    && p.uid.indexOf(f.uid) < 0) return false;
+    const sd = p.studyAt.slice(0,10), ud = p.upAt.slice(0,10);
+    if(f.dFrom && sd < f.dFrom) return false;
+    if(f.dTo   && sd > f.dTo)   return false;
+    if(f.uFrom && ud < f.uFrom) return false;
+    if(f.uTo   && ud > f.uTo)   return false;
+    return true;
+  });
+}
+function nmSrcPageData(){
+  const all = nmSrcRowsAll();
+  const size = NM.srcSize || 10;
+  const pages = Math.max(1, Math.ceil(all.length / size));
+  let cur = Math.min(Math.max(1, NM.srcPage || 1), pages);
+  NM.srcPage = cur;
+  return { all, size, pages, cur, list: all.slice((cur-1)*size, cur*size) };
+}
+function nmSrcPageSet(n){ NM.srcPage = n; nmSrcRender(); }
+function nmSrcSizeSet(v){ NM.srcSize = +v; NM.srcPage = 1; nmSrcRender(); }
+function nmSrcPickAll(on){
+  nmSrcPageData().list.forEach(p=>{ if(!nmCloudImported(p.id)) NM.srcPick[p.id] = on; });
+  nmSrcRender();
+}
+function nmSrcRender(){
+  const f = NM.srcF || {};
+  const { all, size, pages, cur, list } = nmSrcPageData();
+  const opt = (arr, cur2, ph) => `<option value="">${ph}</option>` +
+    arr.map(v=>`<option value="${v}"${cur2===v?' selected':''}>${v}</option>`).join('');
+  const orgs = [...new Set(CLOUD.map(p=>p.org))];
+  const devs = [...new Set(CLOUD.map(p=>p.dev))];
+
+  document.getElementById('srcFilters').innerHTML = `
+    <div class="tbwrap"><table class="picktb pt2">
+      <thead>
+        <tr>
+          <th style="width:38px"><span class="cbx ${(()=>{const l=list.filter(p=>!nmCloudImported(p.id));
+            return l.length && l.every(p=>NM.srcPick[p.id]);})()?'on':''}"
+            onclick="nmSrcPickAll(!(${(()=>{const l=list.filter(p=>!nmCloudImported(p.id));
+              return !!(l.length && l.every(p=>NM.srcPick[p.id]));})()}))"></span></th>
+          <th style="min-width:150px">机构名称</th><th style="width:64px">设备</th>
+          <th style="width:88px">姓名</th><th style="width:110px">患者号</th>
+          <th style="width:120px">检查号</th><th style="width:142px">检查时间</th>
+          <th style="width:142px">上传时间</th><th style="min-width:120px">UID</th>
+          <th style="width:96px">数据需求</th><th style="width:64px">操作</th>
+        </tr>
+        <tr class="ftr">
+          <th></th>
+          <th><select class="hinp" onchange="NM.srcF.org=this.value;NM.srcPage=1;nmSrcRender()">${opt(orgs,f.org,'全部')}</select></th>
+          <th><select class="hinp" onchange="NM.srcF.dev=this.value;NM.srcPage=1;nmSrcRender()">${opt(devs,f.dev,'全部')}</select></th>
+          <th><input class="hinp" placeholder="请输入" value="${nmEsc(f.name||'')}"
+                oninput="NM.srcF.name=this.value;NM.srcPage=1;nmSrcRender()"></th>
+          <th><input class="hinp" placeholder="请输入" value="${nmEsc(f.pid||'')}"
+                oninput="NM.srcF.pid=this.value;NM.srcPage=1;nmSrcRender()"></th>
+          <th><input class="hinp" placeholder="请输入" value="${nmEsc(f.examNo||'')}"
+                oninput="NM.srcF.examNo=this.value;NM.srcPage=1;nmSrcRender()"></th>
+          <th><div class="dr"><input type="date" class="hinp" value="${f.dFrom||''}"
+                onchange="NM.srcF.dFrom=this.value;NM.srcPage=1;nmSrcRender()">
+                <span>→</span><input type="date" class="hinp" value="${f.dTo||''}"
+                onchange="NM.srcF.dTo=this.value;NM.srcPage=1;nmSrcRender()"></div></th>
+          <th><div class="dr"><input type="date" class="hinp" value="${f.uFrom||''}"
+                onchange="NM.srcF.uFrom=this.value;NM.srcPage=1;nmSrcRender()">
+                <span>→</span><input type="date" class="hinp" value="${f.uTo||''}"
+                onchange="NM.srcF.uTo=this.value;NM.srcPage=1;nmSrcRender()"></div></th>
+          <th><input class="hinp" placeholder="请输入" value="${nmEsc(f.uid||'')}"
+                oninput="NM.srcF.uid=this.value;NM.srcPage=1;nmSrcRender()"></th>
+          <th></th><th></th>
+        </tr>
+      </thead>
+      <tbody>${list.length ? list.map(p=>{
+        const dis = nmCloudImported(p.id), on = !!NM.srcPick[p.id];
+        const issue = nmMatch(p);
+        return `<tr class="${on?'on':''}">
+          <td>${dis ? '<span class="mut" style="font-size:11px">已导入</span>'
+            : `<span class="cbx ${on?'on':''}" onclick="NM.srcPick['${p.id}']=!NM.srcPick['${p.id}'];nmSrcRender()"></span>`}</td>
+          <td>${nmEsc(p.org)}</td><td>${p.dev}</td><td>${nmEsc(p.name)}</td>
+          <td class="mono">${p.pid}</td><td class="mono">${p.examNo}</td>
+          <td class="mut">${p.studyAt}</td><td class="mut">${p.upAt}</td>
+          <td class="mono uidc" title="${p.uid}">${p.uid.slice(0,18)}…</td>
+          <td>${issue.length ? '<span class="tag orange" title="'+issue.join('；')+'">不满足</span>'
+                             : '<span class="tag green">满足</span>'}</td>
+          <td><a class="lnk" onclick="nmSrcDetail('${p.id}')">详情</a></td>
+        </tr>`;
+      }).join('') : '<tr><td colspan="11" class="pickempty">没有匹配的数据，试试调整筛选条件</td></tr>'}</tbody>
+    </table></div>
+    <div class="pgt2">
+      <span>共 ${all.length} 条</span>
+      <span class="sp"></span>
+      <button class="pgb" ${cur<=1?'disabled':''} onclick="nmSrcPageSet(${cur-1})">‹</button>
+      ${(()=>{const out=[];const s=Math.max(1,cur-2),e=Math.min(pages,s+4);
+        for(let n=s;n<=e;n++) out.push(`<button class="pgb ${n===cur?'on':''}" onclick="nmSrcPageSet(${n})">${n}</button>`);
+        if(e<pages) out.push('<span class="dots">…</span><button class="pgb" onclick="nmSrcPageSet('+pages+')">'+pages+'</button>');
+        return out.join('');})()}
+      <button class="pgb" ${cur>=pages?'disabled':''} onclick="nmSrcPageSet(${cur+1})">›</button>
+      <select class="pgsel" onchange="nmSrcSizeSet(this.value)">
+        ${[10,20,50].map(n=>`<option value="${n}"${n===size?' selected':''}>${n} 条/页</option>`).join('')}
+      </select>
+      <span class="go">前往<input class="goi" value="${cur}" onchange="nmSrcPageSet(Math.min(${pages},Math.max(1,+this.value||1)))">页</span>
+    </div>`;
+
+  const n = Object.keys(NM.srcPick).filter(k=>NM.srcPick[k]).length;
+  document.getElementById('srcSelCnt').textContent = '已选 ' + n + ' 条';
+  const ok = document.getElementById('srcOk');
+  ok.disabled = !n;
+  ok.textContent = n ? ('确认（'+n+'）') : '确认';
+}
+function nmSrcDetail(id){
+  const p = CLOUD.find(x=>x.id===id); if(!p) return;
+  toast(p.exam + ' · ' + p.part + ' · ' + p.series + ' 序列 · ' + p.thick + ' · ' + p.cloud);
 }
 function nmSrcTab(t){ NM.srcTab=t; renderNewModel(); }
 function nmPacsShow(){
