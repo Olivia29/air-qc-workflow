@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.59（2026-12-08）：步骤②基础 AIR 改为必选（移除不绑定分支与「非必选·可不绑定」提示）；AIR 表删除「拼接应用」「状态」两列；「模态·部位」拆为「模态」「部位」两列；发布校验新增「基础 AIR」项 -->
 <!-- 原型版本 V3.58（2026-10-28）：模型编码改为系统自动生成（MIIA-{类型码}-{YYMMDD}-{3位流水}）；删除「版本」「适用检查项目」「模态」三个字段，适用检查项目与模态改为随基础 AIR 自动带出；删除步骤②的「该 AIR 的报告输出结构」模块 -->
 <title>MIIA-AI·模型中心</title>
 <style>
@@ -2092,7 +2093,6 @@ const AIRS=[
  {id:'AIR01', name:'胸部 CT AIR', ver:'V2.0', exam:'胸部 CT', modal:'CT', part:'胸部', ic:'🫁',
   status:'已上线', status2:'green',
   need:{modal:'CT', part:'胸部', scan:'平扫', series:'薄层', thick:'≤1.5mm'},
-  apps:'3 个拼接应用', apps2:'green',
   findings:[
     {id:'f1', txt:'双肺纹理清晰。'},
     {id:'f2', ph:'lung_lesion_sentence', label:'肺内病灶描述'},
@@ -2107,7 +2107,6 @@ const AIRS=[
  {id:'AIR02', name:'颅脑 CT AIR', ver:'V1.2', exam:'颅脑 CT', modal:'CT', part:'颅脑', ic:'🧠',
   status:'已上线', status2:'green',
   need:{modal:'CT', part:'颅脑', scan:'平扫', series:'薄层', thick:'≤5mm'},
-  apps:'2 个拼接应用', apps2:'green',
   findings:[
     {id:'f1', txt:'脑实质密度均匀，未见明确异常密度影。'},
     {id:'f2', ph:'brain_lesion_sentence', label:'颅内病灶描述'},
@@ -2120,7 +2119,6 @@ const AIRS=[
  {id:'AIR03', name:'颅脑核磁 AIR', ver:'V1.0', exam:'颅脑 MRI', modal:'MR', part:'颅脑', ic:'🧠',
   status:'待验证', status2:'orange',
   need:{modal:'MR', part:'颅脑', scan:'平扫', series:'常规', thick:'≤6mm'},
-  apps:'暂无', apps2:'gray',
   findings:[
     {id:'f1', txt:'脑实质信号均匀，灰白质分界清晰。'},
     {id:'f2', ph:'mri_lesion_sentence', label:'MRI 病灶描述'},
@@ -2133,7 +2131,6 @@ const AIRS=[
  {id:'AIR04', name:'膝关节 CT AIR', ver:'V0.9', exam:'膝关节 CT', modal:'CT', part:'膝关节', ic:'🦴',
   status:'待验证', status2:'orange',
   need:{modal:'CT', part:'膝关节', scan:'平扫', series:'薄层', thick:'≤1mm'},
-  apps:'暂无', apps2:'gray',
   findings:[
     {id:'f1', ph:'joint_lesion_sentence', label:'关节病变描述'},
     {id:'f2', txt:'关节间隙未见明显狭窄。'},
@@ -2146,7 +2143,6 @@ const AIRS=[
  {id:'AIR05', name:'胸部 DR AIR', ver:'V1.0', exam:'胸部 DR', modal:'DR', part:'胸部', ic:'🩻',
   status:'已上线', status2:'green',
   need:{modal:'DR', part:'胸部', scan:'正侧位', series:'—', thick:'—'},
-  apps:'1 个拼接应用', apps2:'green',
   findings:[
     {id:'f1', txt:'双肺野透亮度正常。'},
     {id:'f2', ph:'dr_lesion_sentence', label:'DR 病灶描述'},
@@ -2159,7 +2155,6 @@ const AIRS=[
  {id:'AIR06', name:'主动脉 CTA AIR', ver:'V0.9', exam:'主动脉 CTA', modal:'CT', part:'主动脉', ic:'🫀',
   status:'待验证', status2:'orange',
   need:{modal:'CT', part:'主动脉', scan:'增强', series:'薄层', thick:'≤1mm'},
-  apps:'暂无', apps2:'gray',
   findings:[
     {id:'f1', txt:'主动脉管腔显影良好，未见明确充盈缺损。'},
     {id:'f2', ph:'aorta_lesion_sentence', label:'主动脉病变描述'},
@@ -2681,7 +2676,7 @@ function nmParaReset(sec){
 }
 
 /* ---- 交互 ---- */
-function nmGo(i){ NM.step=Math.max(0,Math.min(NM_STEPS.length-1,i)); renderNewModel(); }
+function nmGo(i){ const t=Math.max(0,Math.min(NM_STEPS.length-1,i)); if(t>=2 && !NM.airId){ toast('请先选择基础 AIR 作为报告基底'); NM.step=1; renderNewModel(); return; } NM.step=t; renderNewModel(); }
 function nmSetAir(id){
   if(NM.airId===id) return;
   NM.airId=id; NM.pick={}; NM.slot={}; NM.prio={}; NM.ran=false; NM.caseId=null;
@@ -3035,7 +3030,7 @@ function nmRepublish(idx){
   renderNewModel();
   toast('已重新发布版本 ' + (m.ver || '') + '（' + m.code + '）');
 }
-function nmPublish(){
+function nmPublish(){ if(!NM.airId){ toast('请先选择基础 AIR 作为报告基底'); nmGo(1); return; } 
   try { nmSyncSections(); } catch(e){}   /* 保证字段→段落映射就绪（任意步骤直接发布也成立） */
   const rows=nmRows().filter(r=>r.on);
   const conf=nmConflicts().filter(c=>!NM.prio[c.ph]);
@@ -3054,21 +3049,21 @@ function nmPublish(){
     const m0 = nmModels()[NM.editId];
     if(m0){ m0.name = NM.name; m0.desc = NM.desc; m0.cfg = __cfg; m0.ver = __ver;
             m0.status = '已发布'; m0.at = nmNow(); m0.range = nmScopeText();
-            m0.air = (nmAir()||{}).name || '未绑定基础 AIR'; m0.sel = NM.sel.length; m0.fields = rows.length; }
+            m0.air = (nmAir()||{}).name || '—'; m0.sel = NM.sel.length; m0.fields = rows.length; }
     NM.editVer = __ver;
   } else {
     NM.models.push({name:NM.name, code:NM.code, ver:__ver, desc:NM.desc, cfg:__cfg,
-      air:(nmAir()||{}).name || '未绑定基础 AIR', sel:NM.sel.length, fields:rows.length, range:nmScopeText(),
+      air:(nmAir()||{}).name || '—', sel:NM.sel.length, fields:rows.length, range:nmScopeText(),
       status:'已发布', at:nmNow()});
     NM.mode = 'edit'; NM.editId = NM.models.length - 1; NM.editVer = __ver;
   }
-  NM.published.push({name:NM.name, code:NM.code, ver:__ver, air:(nmAir()||{}).name || '未绑定基础 AIR',
+  NM.published.push({name:NM.name, code:NM.code, ver:__ver, air:(nmAir()||{}).name || '—',
     scope:NM.exams.join('/')+' · '+NM.modals.join('/'),
     range:nmScopeText(), n:NM.sel.length, fields:rows.length,
     status:'已进入能力池', at:'2026-11-04 09:' + ('0' + (10 + NM.published.length)).slice(-2)});
   renderNewModel();
   toast('模型已发布：'+NM.name+' '+NM.published[NM.published.length-1].ver+
-    ' → 基底：'+(((nmAir()||{}).name)||'未绑定基础 AIR')+'，发布范围：'+nmScopeText());
+    ' → 基底：'+(((nmAir()||{}).name)||'—')+'，发布范围：'+nmScopeText());
 }
 function nmJson(){
   const a=nmAir(), rows=nmRows().filter(r=>r.on), secs=nmSections();
@@ -3593,7 +3588,7 @@ function nmPlainSec(findings, impression){
   }
   return blk('影像所见', findings) + blk('诊断意见', impression);
 }
-/* ===== V3.58 未绑定基础 AIR 提示 ===== */
+/* ===== V3.59 基础 AIR 改为必选，移除未绑定分支 ===== */
 /* ===== V3.58 第三方小模型：筛选 / 列表 ===== */
 function nmSmList(){
   const q = (NM.smQ||'').trim().toLowerCase(), f = NM.smF||{};
@@ -3647,6 +3642,7 @@ function nmChecks(){
   const tc = nmCases().find(c=>c.id===NM.caseId);
   const scopeOk = (NM.pubScope||'all')==='all' || !!(NM.pubSel||[]).length;
   return [
+    {k:'基础 AIR', ok: !!NM.airId, step:1, why:'未选择基础 AIR 作为报告基底'},
     {k:'模型名称与编码', ok: !!(String(NM.name||'').trim() && String(NM.code||'').trim()), step:0, why:'模型名称或编码为空'},
     {k:'第三方小模型', ok: NM.sel.length>0, step:2, why:'未选择第三方小模型'},
     {k:'拼入字段', ok: rowsOn.length>0, step:3, why:'未勾选任何要拼入报告的字段'},
@@ -3681,12 +3677,12 @@ function nmCheckCard(){
       + '<button class="btn" onclick="nmGo(4)">← 回去测试输出</button>'
       + '</div></div></div>';
 }
-function nmSaveDraft(){
+function nmSaveDraft(){ if(!NM.airId){ toast('请先选择基础 AIR 作为报告基底'); nmGo(1); return; } 
   if(!String(NM.name||'').trim()){ toast('请先填写模型名称'); nmGo(0); return; }
   if(!String(NM.code||'').trim()) NM.code = nmGenCode();
   const cfg = nmSnapshot();
   const rowsOn = nmRows().filter(r=>r.on).length;
-  const airName = (nmAir()||{}).name || '未绑定基础 AIR';
+  const airName = (nmAir()||{}).name || '—';
   const range = ((NM.pubScope||'all')==='all' && !(NM.pubSel||[]).length) ? '全部机构' : nmScopeText();
   if(NM.mode==='edit' && NM.editId!=null){
     const m = nmModels()[NM.editId];
@@ -3701,14 +3697,10 @@ function nmSaveDraft(){
   }
   renderNewModel();
 }
-function nmNoAirBar(){
-  if(nmAir()) return '';
-  return '<div class="noairbar">未绑定基础 AIR：本模型只整合第三方小模型结果，输出不含 AIR 原文；'
-    + '可随时回到第②步选择基础 AIR。</div>';
-}
+function nmNoAirBar(){ return ''; }
 function nmStepBody(){
   const aReal=nmAir();
-  const a=aReal||{id:null,name:'未绑定基础 AIR',ver:'—',exam:'—',modal:'—',part:'—',ic:'📄',
+  const a=aReal||{id:null,name:'—',ver:'—',exam:'—',modal:'—',part:'—',ic:'📄',
     status:'—',status2:'gray',need:{modal:'—',part:'—',scan:'—',series:'—',thick:'—'},apps:'—',apps2:'gray',
     findings:[],impression:[]};
   const noAir=!aReal;
@@ -3739,34 +3731,25 @@ function nmStepBody(){
   if(NM.step===1){
     const trs=AIRS.map(x=>{
       const onSel = NM.airId===x.id;
-      const stTag = x.status2==='green' ? 'green' : (x.status2==='orange' ? 'orange' : 'gray');
       return `<tr class="airrow${onSel?' on':''}" onclick="nmSetAir('${x.id}')">
         <td style="width:46px"><span class="radio${onSel?' on':''}"></span></td>
         <td><b>${x.name}</b></td>
         <td>${x.ver}</td>
-        <td>${x.modal} · ${x.part}</td>
+        <td>${x.modal}</td>
+        <td>${x.part}</td>
         <td>${x.need.scan} · ${x.need.series} · ${x.need.thick}</td>
-        <td>${x.apps}</td>
-        <td><span class="tag ${stTag}">${x.status}</span></td>
       </tr>`;
     }).join('');
-    const noBind = `<tr class="airrow${!NM.airId?' on':''}" onclick="nmSetAir('')">
-        <td style="width:46px"><span class="radio${!NM.airId?' on':''}"></span></td>
-        <td colspan="6"><b>不绑定基础 AIR</b>
-          <span class="mut" style="margin-left:8px;font-size:12.5px">完全自定义：报告只由第三方小模型结果按工程规则生成，不含 AIR 原文</span></td>
-      </tr>`;
     return `<div class="card"><div class="ch">② 选择基础 AIR（本公司自研）
-        <span class="r"><span class="tag gray">非必选 · 可不绑定</span>
-          ${NM.airId ? `<button class="btn sm" onclick="nmSetAir('')">清除选择</button>` : ''}</span></div>
+      <span class="r">${NM.airId ? `<button class="btn sm" onclick="nmSetAir('')">清除选择</button>` : ''}</span></div>
       <div class="cb tbl-wrap"><table class="tb airtbl">
         <thead><tr>
-          <th style="width:46px"></th><th style="min-width:180px">AIR 名称</th><th style="width:70px">版本</th>
-          <th style="width:120px">模态 · 部位</th><th style="width:210px">数据需求</th>
-          <th style="width:150px">拼接应用</th><th style="width:90px">状态</th>
+          <th style="width:46px"></th><th style="min-width:180px">AIR 名称</th><th style="width:80px">版本</th>
+          <th style="width:80px">模态</th><th style="width:110px">部位</th><th style="width:210px">数据需求</th>
         </tr></thead>
-        <tbody>${trs}${noBind}</tbody></table></div></div>`;
+        <tbody>${trs}</tbody></table></div></div>`;
   }
-if(NM.step===2){
+  if(NM.step===2){
     const list = nmSmList();
     const VENDORS = [...new Set(sm.map(p=>p.vendor))];
     const MODALS  = [...new Set(sm.map(p=>p.modal))];
