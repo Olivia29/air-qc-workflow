@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.62（2026-12-08）：④ 模型整合 —— 标题改「小模型工程规则」；删除字段勾选表、状态/勾选计数/停用整合/恢复默认规则按钮、输出契约提示、卡片内执行结果与「整合执行结果」整块 -->
 <!-- 原型版本 V3.61（2026-12-08）：③第三方小模型 —— 删除「状态」列，模态/部位拆两列；删除表格上方检索区，筛选控件移入表头第二行 -->
 <!-- 原型版本 V3.60（2026-12-08）：清除基础 AIR 的提示文案改为「已清除选择」 -->
 <!-- 原型版本 V3.59（2026-12-08）：步骤②基础 AIR 改为必选（移除不绑定分支与「非必选·可不绑定」提示）；AIR 表删除「拼接应用」「状态」两列；「模态·部位」拆为「模态」「部位」两列；发布校验新增「基础 AIR」项 -->
@@ -2470,7 +2471,6 @@ function nmEditStat(){
   return {ed:ed, ex:ex, rm:rm, pa:pa, rf:nmParaRefStat()};
 }
 
-
 /* ---- 模型编码自动生成：MIIA-{类型码}-{YYMMDD}-{3 位流水} ---- */
 function nmGenCode(){
   var d = new Date(), p = function(n){ return (n<10?'0':'')+n; };
@@ -3235,7 +3235,7 @@ function nmRuleDefault(pid){
          '   输入 input = { model, fields }\n' +
          '     · fields：本模型已勾选字段的「标准 Key → 取值」\n' +
          '   输出 return { findings: [影像所见片段], impression: [诊断意见片段] }\n' +
-         '   改完点右上「▶ 执行规则」运行；停用该模型后本规则不参与整合。 */\n' +
+         '   改完点右上「▶ 执行规则」运行。 */\n' +
          'function build(input){\n' +
          '  const f = input.fields;\n' +
          '  return {\n' +
@@ -3299,28 +3299,6 @@ function nmRuleCheck(pid){
   toast(r.error ? ('规则异常：' + r.error) : '规则校验通过（该小模型）');
 }
 /* 整合执行结果：只显示已执行的结果 */
-function nmRulePreviewHTML(){
-  const rows2 = nmRows(), gs2=[], gi2={};
-  rows2.forEach(r=>{ if(!gi2[r.pid]){ gi2[r.pid]={pid:r.pid, name:r.pname, rows:[]}; gs2.push(gi2[r.pid]); } gi2[r.pid].rows.push(r); });
-  const ran = gs2.filter(g => NM.rout[g.pid] && !NM.moff[g.pid]);
-  const blocks = gs2.map(g=>{
-    if(NM.moff[g.pid]) return `<div class="nmrpb off"><div class="nmrpb-h"><b>${nmEsc(g.name)}</b><span class="tag gray">已停用 · 不参与整合</span></div></div>`;
-    const o = NM.rout[g.pid];
-    if(!o) return `<div class="nmrpb off"><div class="nmrpb-h"><b>${nmEsc(g.name)}</b><span class="tag gray">未执行 · 点该模型的「▶ 执行规则」</span></div></div>`;
-    if(o.err) return `<div class="nmrpb"><div class="nmrpb-h"><b>${nmEsc(g.name)}</b><span class="tag red">执行失败</span></div><div class="nmcodeerr" style="margin:8px 12px 12px">${nmEsc(o.err)}</div></div>`;
-    const F = (o.findings||[]).map(x=>`<div class="nmrp-l">· ${nmEsc(x)}</div>`).join('') || '<div class="nmrp-l mut">（无片段）</div>';
-    const I = (o.impression||[]).map(x=>`<div class="nmrp-l">· ${nmEsc(x)}</div>`).join('') || '<div class="nmrp-l mut">（无片段）</div>';
-    return `<div class="nmrpb"><div class="nmrpb-h"><b>${nmEsc(g.name)}</b><span class="tag green">已执行</span></div>
-        <div class="nmrp-sec">影像所见</div>${F}<div class="nmrp-sec">诊断意见</div>${I}</div>`;
-  }).join('');
-  const total = ran.reduce((a,g)=>a + (NM.rout[g.pid].findings||[]).length + (NM.rout[g.pid].impression||[]).length, 0);
-  const miss = gs2.filter(g=>!NM.moff[g.pid] && !NM.rout[g.pid]).length;
-  return `<div class="card"><div class="ch">④ 整合执行结果
-      <span class="r"><span class="tag ${ran.length?'green':'gray'}">已执行 ${ran.length} / ${gs2.filter(g=>!NM.moff[g.pid]).length} 个模型</span>
-        <button class="btn sm" onclick="nmRunAll()">▶ 全部执行</button></span></div>
-    <div class="cb"><div class="nmrpwrap">${blocks}</div>
-</div></div>`;
-}
 
 /* ===== 结构化语料输入（入参）· 支持代码输入（输出语料见上方「最终报告输出」） ===== */
 function nmCaseNow(){
@@ -3500,8 +3478,6 @@ function nmCorpusCard(){
     (st.unused.length ? `；<b class="ym-warn">未进入 ${st.unused.length} 项</b>（${st.unused.join('、')}）` : '；全部字段均进入输出') +
 
     `　｜　片段 ${st.frag} 条${st.errs ? `（<b class="ym-warn">${st.errs} 个模型规则异常</b>）` : ''}　｜　输出 ${st.sent} 句`;
-
-
 
   return `<div class="card"><div class="ch">结构化语料输入（入参）
 
@@ -3801,69 +3777,33 @@ function nmStepBody(){
       </div></div>`;
   }
   if(NM.step===3){
-    /* 每个小模型一张卡：字段勾选 + 工程规则 + 执行结果 */
+    /* 每个小模型一张卡：只保留工程规则代码与执行入口 */
     const gs=[], gi={};
     rows.forEach(r=>{ if(!gi[r.pid]){ gi[r.pid]={pid:r.pid, name:r.pname, rows:[]}; gs.push(gi[r.pid]); } gi[r.pid].rows.push(r); });
     const cards = gs.map((g,i)=>{
-      const off = !!NM.moff[g.pid];
-      const onN = g.rows.filter(r=>r.on).length;
       const rr = NM.rerr[g.pid] || null;
-      const out = NM.rout[g.pid] || null;
-      const dirty = (NM.rules[g.pid]!=null) && !out;
-      const st = out ? (out.err ? {c:'red', t:'执行失败'} : {c:'green', t:'已执行'})
-                     : (dirty ? {c:'orange', t:'代码已改 · 待执行'} : {c:'gray', t:'待执行'});
-      const trs = g.rows.map(r=>`<tr class="${r.on?'onrow':'offrow'}">
-          <td style="width:52px;text-align:center"><input type="checkbox" ${r.on?'checked':''} onchange="nmToggleField('${r.id}')"></td>
-          <td><span class="nmfld-cn">${r.cn}</span><span class="mono nmfld-key">${r.key}</span></td>
-          <td><span class="nmvdr">${r.pname}</span></td>
-          <td class="mono nmval${(r.type==='int'||r.type==='number'||r.type==='boolean')?' num':''}">${r.val}</td></tr>`).join('');
-      const resBlock = out ? (out.err
-          ? `<div class="nmcodeerr">⚠ ${nmEsc(out.err)}</div>`
-          : `<div class="nmrunbox"><div class="nmrunbox-h">本次执行结果</div>
-               <div class="nmrunbox-b">
-                 <div class="nmrp-sec">影像所见</div>
-                 ${(out.findings||[]).map(x=>`<div class="nmrp-l">${nmEsc(x)}</div>`).join('') || '<div class="nmrp-l mut">（无片段）</div>'}
-                 <div class="nmrp-sec">诊断意见</div>
-                 ${(out.impression||[]).map(x=>`<div class="nmrp-l">${nmEsc(x)}</div>`).join('') || '<div class="nmrp-l mut">（无片段）</div>'}
-               </div></div>`)
-        : '';
-      return `<div class="card nmrc${off?' off':''}">
-        <div class="ch">
-          <span class="nmrc-no">④-${i+1}</span>
-          <span class="nmrc-nm">${g.name}</span>
-          <span class="r">
-            <span class="nmstat ${st.c}">${st.t}</span>
-            <span class="tag blue">勾选 ${onN} / ${g.rows.length}</span>
-            <button class="btn sm" onclick="nmMToggle('${g.pid}')">${off?'⏻ 启用整合':'⏻ 停用整合'}</button>
-            <button class="btn sm" onclick="nmRuleReset('${g.pid}')">↺ 恢复默认规则</button>
-          </span></div>
+      return `<div class="card nmrc">
+        <div class="ch"><span class="nmrc-no">④-${i+1}</span><span class="nmrc-nm">${g.name}</span></div>
         <div class="cb nmrcb">
-          <table class="tb nmtbl">
-            <thead><tr><th style="width:52px">拼入</th><th>第三方字段</th>
-              <th style="width:150px">来源模型</th><th style="width:170px">示例值</th></tr></thead>
-            <tbody>${trs}</tbody></table>
           <div class="nmcodebox">
             <div class="nmcodeh"><b>工程规则（代码输入）</b>
               <span style="margin-left:auto;display:flex;gap:8px">
-                <button class="btn sm pri" onclick="nmRunModel('${g.pid}')"${off?' disabled':''}>▶ 执行规则</button>
-                <button class="btn sm" onclick="nmRunModel('${g.pid}')"${off?' disabled':''}>↻ 重新执行</button>
+                <button class="btn sm pri" onclick="nmRunModel('${g.pid}')">▶ 执行规则</button>
+                <button class="btn sm" onclick="nmRunModel('${g.pid}')">↻ 重新执行</button>
               </span></div>
             <textarea class="nmcode" spellcheck="false" oninput="nmRuleSet('${g.pid}',this.value)">${nmEsc(nmRuleGet(g.pid))}</textarea>
-            ${rr ? `<div class="nmcodeerr">⚠ ${nmEsc(rr)}</div>`
-                 : (out && !out.err ? `<div class="nmcodeok">✓ 输出契约 { findings, impression } 校验通过</div>` : '')}
+            ${rr ? `<div class="nmcodeerr">⚠ ${nmEsc(rr)}</div>` : ''}
           </div>
-          ${resBlock}
         </div></div>`;
     }).join('');
-    const liveN = gs.filter(g=>!NM.moff[g.pid]).length;
-    return `<div class="card"><div class="ch">④ 字段与工程规则
-        <span class="r"><span class="tag ${liveN?'green':'gray'}">参与整合 ${liveN} / ${gs.length} 个</span>
+    return `<div class="card"><div class="ch">④ 小模型工程规则
+        <span class="r"><span class="tag green">参与整合 ${gs.length} / ${gs.length} 个</span>
           <button class="btn sm pri" onclick="nmRunAll()">▶ 全部执行</button></span></div>
       </div>
-      ${cards}
-      ${nmRulePreviewHTML()}`;
+      ${cards}`;
   }
-if(NM.step===4){
+
+  if(NM.step===4){
     const secs=nmSections();
     const srcTag = s => `<span class="tag ${s==='PACS 拉取'?'purple':(s==='本地上传'?'blue':'gray')}">${s}</span>`;
     const cases=nmCases().map(c=>{
