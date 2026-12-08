@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.64（2026-12-08）：④ 卡片头改为左对齐，模型名称紧接编号（④-1 XXX 肺结节） -->
 <!-- 原型版本 V3.63（2026-12-08）：恢复每个小模型卡片内的「本次执行结果」（点执行规则后展示影像所见/诊断意见）；仅删除页面底部汇总的「整合执行结果」 -->
 <!-- 原型版本 V3.62（2026-12-08）：④ 模型整合 —— 标题改「小模型工程规则」；删除字段勾选表、状态/勾选计数/停用整合/恢复默认规则按钮、输出契约提示、卡片内执行结果与「整合执行结果」整块 -->
 <!-- 原型版本 V3.61（2026-12-08）：③第三方小模型 —— 删除「状态」列，模态/部位拆两列；删除表格上方检索区，筛选控件移入表头第二行 -->
@@ -811,6 +812,10 @@ textarea.nmcode{display:block;width:100%;box-sizing:border-box;min-height:190px;
 select.hinp{appearance:auto;padding:0 4px 0 6px}
 .hinp::placeholder{color:#A9B4C6}
 .smfoot{display:flex;align-items:center;gap:10px;padding:10px 2px 0;font-size:12.5px;color:#86909C}
+
+/* ===== V3.64 ④ 卡片头：编号与模型名称靠左排列 ===== */
+#pg-newmodel .nmrc .ch{justify-content:flex-start}
+#pg-newmodel .nmrc .ch .nmrc-nm{margin-left:0}
 </style>
 
 </head>
