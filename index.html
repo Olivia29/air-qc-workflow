@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.69（2026-12-08）：云导入弹窗 ×/取消/遮罩可关闭；删除「数据需求」列，新增「检查项目」列（设备之后） -->
 <!-- 原型版本 V3.68（2026-12-08）：云导入弹窗按现有系统版式重做——两行表头（列名+列内筛选）、机构/设备/姓名/患者号/检查号/检查时间/上传时间/UID/数据需求/操作、全选、分页与条数、前往 -->
 <!-- 原型版本 V3.67（2026-12-08）：⑤ 影像来源只保留云导入入口（删除 PACS3 与操作提示）；运行轨迹改为 小模型→结果拼接→AIR 报告生成→输出报告，拼接节点不再显示字段数 -->
 <!-- 原型版本 V3.66（2026-12-08）：⑤ 影像来源改为入口按钮 + 弹窗选择（云导入 / PACS3 导入），不再在页面上直出列表 -->
@@ -1142,17 +1143,17 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 </div><!-- /.shell -->
 
 <!-- 影像来源选择弹窗（云导入 / PACS3 导入） -->
-<div class="modal-mask" id="mkSrc">
+<div class="modal-mask" id="mkSrc" onclick="if(event.target===this)nmSrcClose()">
   <div class="modal srcmodal">
     <div class="mh"><span id="srcTitle">云导入</span><span class="srchd-sub" id="srcSub"></span>
-      <span class="mclose" data-src-close>×</span></div>
+      <span class="mclose" onclick="nmSrcClose()">×</span></div>
     <div class="mb" style="padding:8px 20px 4px;line-height:1.6">
       <div class="srf" id="srcFilters"></div>
       <div id="srcTableWrap"></div>
     </div>
     <div class="mf">
       <span id="srcSelCnt" style="margin-right:auto;font-size:12.5px;color:#62779E;line-height:32px">已选 0 条</span>
-      <button class="btn" data-src-close>取消</button>
+      <button class="btn" onclick="nmSrcClose()">取消</button>
       <button class="btn pri" id="srcOk" onclick="nmSrcConfirm()">确认导入</button>
     </div>
   </div>
@@ -3023,15 +3024,17 @@ function nmSrcRender(){
             onclick="nmSrcPickAll(!(${(()=>{const l=list.filter(p=>!nmCloudImported(p.id));
               return !!(l.length && l.every(p=>NM.srcPick[p.id]));})()}))"></span></th>
           <th style="min-width:150px">机构名称</th><th style="width:64px">设备</th>
-          <th style="width:88px">姓名</th><th style="width:110px">患者号</th>
-          <th style="width:120px">检查号</th><th style="width:142px">检查时间</th>
-          <th style="width:142px">上传时间</th><th style="min-width:120px">UID</th>
-          <th style="width:96px">数据需求</th><th style="width:64px">操作</th>
+          <th style="min-width:132px">检查项目</th>
+          <th style="width:82px">姓名</th><th style="width:104px">患者号</th>
+          <th style="width:116px">检查号</th><th style="width:140px">检查时间</th>
+          <th style="width:140px">上传时间</th><th style="min-width:118px">UID</th>
+          <th style="width:60px">操作</th>
         </tr>
         <tr class="ftr">
           <th></th>
           <th><select class="hinp" onchange="NM.srcF.org=this.value;NM.srcPage=1;nmSrcRender()">${opt(orgs,f.org,'全部')}</select></th>
           <th><select class="hinp" onchange="NM.srcF.dev=this.value;NM.srcPage=1;nmSrcRender()">${opt(devs,f.dev,'全部')}</select></th>
+          <th></th>
           <th><input class="hinp" placeholder="请输入" value="${nmEsc(f.name||'')}"
                 oninput="NM.srcF.name=this.value;NM.srcPage=1;nmSrcRender()"></th>
           <th><input class="hinp" placeholder="请输入" value="${nmEsc(f.pid||'')}"
@@ -3048,21 +3051,18 @@ function nmSrcRender(){
                 onchange="NM.srcF.uTo=this.value;NM.srcPage=1;nmSrcRender()"></div></th>
           <th><input class="hinp" placeholder="请输入" value="${nmEsc(f.uid||'')}"
                 oninput="NM.srcF.uid=this.value;NM.srcPage=1;nmSrcRender()"></th>
-          <th></th><th></th>
+          <th></th>
         </tr>
       </thead>
       <tbody>${list.length ? list.map(p=>{
         const dis = nmCloudImported(p.id), on = !!NM.srcPick[p.id];
-        const issue = nmMatch(p);
         return `<tr class="${on?'on':''}">
           <td>${dis ? '<span class="mut" style="font-size:11px">已导入</span>'
             : `<span class="cbx ${on?'on':''}" onclick="NM.srcPick['${p.id}']=!NM.srcPick['${p.id}'];nmSrcRender()"></span>`}</td>
-          <td>${nmEsc(p.org)}</td><td>${p.dev}</td><td>${nmEsc(p.name)}</td>
-          <td class="mono">${p.pid}</td><td class="mono">${p.examNo}</td>
+          <td>${nmEsc(p.org)}</td><td>${p.dev}</td><td>${nmEsc(p.exam)}</td>
+          <td>${nmEsc(p.name)}</td><td class="mono">${p.pid}</td><td class="mono">${p.examNo}</td>
           <td class="mut">${p.studyAt}</td><td class="mut">${p.upAt}</td>
           <td class="mono uidc" title="${p.uid}">${p.uid.slice(0,18)}…</td>
-          <td>${issue.length ? '<span class="tag orange" title="'+issue.join('；')+'">不满足</span>'
-                             : '<span class="tag green">满足</span>'}</td>
           <td><a class="lnk" onclick="nmSrcDetail('${p.id}')">详情</a></td>
         </tr>`;
       }).join('') : '<tr><td colspan="11" class="pickempty">没有匹配的数据，试试调整筛选条件</td></tr>'}</tbody>
