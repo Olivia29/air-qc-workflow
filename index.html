@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.61（2026-12-08）：③第三方小模型 —— 删除「状态」列，模态/部位拆两列；删除表格上方检索区，筛选控件移入表头第二行 -->
 <!-- 原型版本 V3.60（2026-12-08）：清除基础 AIR 的提示文案改为「已清除选择」 -->
 <!-- 原型版本 V3.59（2026-12-08）：步骤②基础 AIR 改为必选（移除不绑定分支与「非必选·可不绑定」提示）；AIR 表删除「拼接应用」「状态」两列；「模态·部位」拆为「模态」「部位」两列；发布校验新增「基础 AIR」项 -->
 <!-- 原型版本 V3.58（2026-10-28）：模型编码改为系统自动生成（MIIA-{类型码}-{YYMMDD}-{3位流水}）；删除「版本」「适用检查项目」「模态」三个字段，适用检查项目与模态改为随基础 AIR 自动带出；删除步骤②的「该 AIR 的报告输出结构」模块 -->
@@ -799,6 +800,15 @@ textarea.nmcode{display:block;width:100%;box-sizing:border-box;min-height:190px;
   color:#0B63CE;font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .imp-note{margin-top:12px;font-size:12px;color:#B25E00;background:#FFF8E1;border:1px solid #FFE0B2;
   border-radius:6px;padding:8px 10px;line-height:1.8}
+
+/* ===== V3.61 表头内检索（两行表头）===== */
+.smtbl2 thead tr.ftr th{padding:6px 8px;background:#FBFCFE;border-bottom:1px solid #E3ECF9;font-weight:400}
+.hinp{height:28px;width:100%;box-sizing:border-box;border:1px solid #DCE6F5;border-radius:6px;
+  padding:0 8px;font-size:12px;font-family:inherit;color:#2A3040;background:#fff;outline:none}
+.hinp:focus{border-color:#0B63CE;box-shadow:0 0 0 2px rgba(11,99,206,.10)}
+select.hinp{appearance:auto;padding:0 4px 0 6px}
+.hinp::placeholder{color:#A9B4C6}
+.smfoot{display:flex;align-items:center;gap:10px;padding:10px 2px 0;font-size:12.5px;color:#86909C}
 </style>
 
 </head>
@@ -3592,33 +3602,35 @@ function nmPlainSec(findings, impression){
 /* ===== V3.59 基础 AIR 改为必选，移除未绑定分支 ===== */
 /* ===== V3.58 第三方小模型：筛选 / 列表 ===== */
 function nmSmList(){
-  const q = (NM.smQ||'').trim().toLowerCase(), f = NM.smF||{};
+  const f = NM.smF||{};
+  const low = s => String(s||'').toLowerCase();
   return nmSmalls().filter(p=>{
+    if(p.status!=='已接入') return false;
     if(f.vendor && p.vendor!==f.vendor) return false;
     if(f.modal  && p.modal!==f.modal)   return false;
     if(f.part   && p.need.part!==f.part) return false;
-    if(f.type   && p.type!==f.type)      return false;
-    if(q){
-      const hay = [p.name, p.vendor, p.exam, p.type, p.modal,
-        p.caps.map(k=>{const c=CAPS.find(x=>x.key===k); return c?c.cn:k;}).join(' ')].join(' ').toLowerCase();
-      if(hay.indexOf(q) < 0) return false;
+    if(f.name && low(p.name+' '+p.ver).indexOf(low(f.name))<0) return false;
+    if(f.fields){
+      const cn = p.caps.map(k=>{const c=CAPS.find(x=>x.key===k); return c?c.cn:k;}).join('、');
+      if(low(cn).indexOf(low(f.fields))<0) return false;
     }
+    if(f.need && low(p.need.scan+' · '+p.need.thick).indexOf(low(f.need))<0) return false;
     return true;
   });
 }
 function nmSmRows(list){
   if(!list.length) return '<tr><td colspan="7" class="smempty">没有匹配的小模型，试试调整筛选条件</td></tr>';
   return list.map(p=>{
-    const ok = p.status==='已接入', on = NM.sel.indexOf(p.id)>=0;
+    const on = NM.sel.indexOf(p.id)>=0;
     const cn = p.caps.map(k=>{const c=CAPS.find(x=>x.key===k); return c?c.cn:k;}).join('、');
-    return '<tr class="smrow' + (on?' on':'') + (ok?'':' dis') + '"' + (ok?(' onclick="nmToggle(\'' + p.id + '\')"'):'') + '>'
+    return '<tr class="smrow' + (on?' on':'') + '" onclick="nmToggle(\'' + p.id + '\')">'
       + '<td><span class="chk' + (on?' on':'') + '"></span></td>'
       + '<td><b>' + p.name + '</b> <span class="mut" style="font-size:11.5px">' + p.ver + '</span></td>'
       + '<td>' + p.vendor + '</td>'
-      + '<td>' + p.modal + ' · ' + p.need.part + '</td>'
+      + '<td>' + p.modal + '</td>'
+      + '<td>' + p.need.part + '</td>'
       + '<td>' + p.caps.length + ' 个 <span class="mut" style="font-size:11px" title="' + cn + '">' + cn.slice(0,10) + (cn.length>10?'…':'') + '</span></td>'
-      + '<td class="mut" style="font-size:12px">' + p.need.scan + ' · ' + p.need.thick + '</td>'
-      + '<td><span class="tag ' + (ok?'green':'gray') + '">' + (ok?'已接入':'测试中') + '</span></td></tr>';
+      + '<td class="mut" style="font-size:12px">' + p.need.scan + ' · ' + p.need.thick + '</td></tr>';
   }).join('');
 }
 function nmSmRefresh(){
@@ -3755,34 +3767,40 @@ function nmStepBody(){
     const VENDORS = [...new Set(sm.map(p=>p.vendor))];
     const MODALS  = [...new Set(sm.map(p=>p.modal))];
     const PARTS   = [...new Set(sm.map(p=>p.need.part))];
-    const TYPES   = [...new Set(sm.map(p=>p.type))];
-    const opt = (arr, cur) => '<option value="">全部</option>' + arr.map(v=>`<option value="${v}"${cur===v?' selected':''}>${v}</option>`).join('');
+    const opt = (arr, cur) => '<option value="">请选择</option>' + arr.map(v=>`<option value="${v}"${cur===v?' selected':''}>${v}</option>`).join('');
     const selNames = NM.sel.map(id=>{const p=nmSmall(id); return p?p.name:'';}).filter(Boolean);
+    const F = NM.smF || {};
     return `<div class="card"><div class="ch">③ 选择第三方小模型（结果将继续拼入 AIR 报告）
-        <span class="r"><span class="tag blue">已选 ${NM.sel.length} 个</span></span></div>
+        <span class="r"><span class="tag blue">已选 ${NM.sel.length} 个</span>
+          ${NM.sel.length ? '<button class="btn sm" onclick="nmClearSel()">清空已选</button>' : ''}</span></div>
       <div class="cb">
-        <div class="smbar">
-          <input class="inp smq" id="smQ" value="${nmEsc(NM.smQ||'')}" placeholder="搜索小模型名称 / 厂商 / 字段"
-                 oninput="NM.smQ=this.value;nmSmRefresh()">
-          <select class="inp smf" onchange="nmSmSet('vendor',this.value)">${opt(VENDORS, NM.smF.vendor)}</select>
-          <select class="inp smf" onchange="nmSmSet('modal',this.value)">${opt(MODALS, NM.smF.modal)}</select>
-          <select class="inp smf" onchange="nmSmSet('part',this.value)">${opt(PARTS, NM.smF.part)}</select>
-          <select class="inp smf" onchange="nmSmSet('type',this.value)">${opt(TYPES, NM.smF.type)}</select>
-          <span class="smcnt" id="smCnt">共 ${list.length} 个 · 已选 ${NM.sel.length} 个</span>
-          ${NM.sel.length ? '<button class="btn sm" onclick="nmClearSel()">清空已选</button>' : ''}
-        </div>
-        ${selNames.length ? `<div class="smsel" id="smSel">已选：${selNames.join('、')}</div>` : ''}
-        <div class="tbl-wrap"><table class="tb smtbl">
-          <thead><tr>
-            <th style="width:48px"></th><th style="min-width:200px">小模型</th><th style="width:110px">厂商</th>
-            <th style="width:110px">模态 · 部位</th><th style="width:130px">可提供字段</th>
-            <th style="width:200px">数据需求</th><th style="width:80px">状态</th>
-          </tr></thead>
+        <div class="smsel" id="smSel"${selNames.length ? '' : ' style="display:none"'}>已选：${selNames.join('、')}</div>
+        <div class="tbl-wrap"><table class="tb smtbl smtbl2">
+          <thead>
+            <tr>
+              <th style="width:44px"></th><th style="min-width:190px">小模型</th><th style="width:100px">厂商</th>
+              <th style="width:78px">模态</th><th style="width:92px">部位</th>
+              <th style="width:140px">可提供字段</th><th style="width:180px">数据需求</th>
+            </tr>
+            <tr class="ftr">
+              <th></th>
+              <th><input class="hinp" value="${nmEsc(F.name||'')}" placeholder="请输入"
+                    oninput="NM.smF=NM.smF||{};NM.smF.name=this.value;nmSmRefresh()"></th>
+              <th><select class="hinp" onchange="nmSmSet('vendor',this.value)">${opt(VENDORS, F.vendor)}</select></th>
+              <th><select class="hinp" onchange="nmSmSet('modal',this.value)">${opt(MODALS, F.modal)}</select></th>
+              <th><select class="hinp" onchange="nmSmSet('part',this.value)">${opt(PARTS, F.part)}</select></th>
+              <th><input class="hinp" value="${nmEsc(F.fields||'')}" placeholder="请输入"
+                    oninput="NM.smF=NM.smF||{};NM.smF.fields=this.value;nmSmRefresh()"></th>
+              <th><input class="hinp" value="${nmEsc(F.need||'')}" placeholder="请输入"
+                    oninput="NM.smF=NM.smF||{};NM.smF.need=this.value;nmSmRefresh()"></th>
+            </tr>
+          </thead>
           <tbody id="smTb">${nmSmRows(list)}</tbody>
         </table></div>
+        <div class="smfoot"><span id="smCnt">共 ${list.length} 个 · 已选 ${NM.sel.length} 个</span></div>
       </div></div>`;
   }
-if(NM.step===3){
+  if(NM.step===3){
     /* 每个小模型一张卡：字段勾选 + 工程规则 + 执行结果 */
     const gs=[], gi={};
     rows.forEach(r=>{ if(!gi[r.pid]){ gi[r.pid]={pid:r.pid, name:r.pname, rows:[]}; gs.push(gi[r.pid]); } gi[r.pid].rows.push(r); });
