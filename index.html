@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.73（2026-12-10）：④ 模型整合删除「重新执行」按钮，「执行规则」改为「保存并执行」；删除创建/编辑模型页头「重置」按钮 -->
 <!-- 原型版本 V3.72（2026-12-08）：创建态步骤条改为逐级解锁——未完成当前步不可跳步；编辑态步骤全可点 -->
 <!-- 原型版本 V3.71（2026-12-08）：默认落地页改为「模型列表」（首屏不再直接进创建流程） -->
 <!-- 原型版本 V3.70（2026-12-08）：删除左侧「创建模型」菜单，统一从模型列表右上「＋ 新建模型」进入；创建流程页头新增「← 返回列表」，面包屑显示 模型中心/模型列表/新建模型 且 模型列表 可点回；菜单高亮落到 模型列表 -->
@@ -3597,7 +3598,7 @@ function nmRuleDefault(pid){
          '   输入 input = { model, fields }\n' +
          '     · fields：本模型已勾选字段的「标准 Key → 取值」\n' +
          '   输出 return { findings: [影像所见片段], impression: [诊断意见片段] }\n' +
-         '   改完点右上「▶ 执行规则」运行。 */\n' +
+         '   改完点右上「▶ 保存并执行」运行。 */\n' +
          'function build(input){\n' +
          '  const f = input.fields;\n' +
          '  return {\n' +
@@ -3609,7 +3610,7 @@ function nmRuleDefault(pid){
 function nmRuleGet(pid){ if(NM.rules[pid]==null) NM.rules[pid]=nmRuleDefault(pid); return NM.rules[pid]; }
 /* 改代码：清掉上一次执行结果，状态回到「代码已改 · 待执行」 */
 function nmRuleSet(pid,v){ NM.rules[pid]=v; NM.rerr[pid]=null; delete NM.rout[pid]; }
-function nmRuleReset(pid){ delete NM.rules[pid]; delete NM.rerr[pid]; delete NM.rout[pid]; renderNewModel(); toast('已恢复该小模型的默认工程规则（需重新执行）'); }
+function nmRuleReset(pid){ delete NM.rules[pid]; delete NM.rerr[pid]; delete NM.rout[pid]; renderNewModel(); toast('已恢复该小模型的默认工程规则（需重新保存并执行）'); }
 function nmMToggle(pid){
   NM.moff[pid] = !NM.moff[pid];
   NM.ran = false;
@@ -4160,8 +4161,7 @@ function nmStepBody(){
           <div class="nmcodebox">
             <div class="nmcodeh"><b>工程规则（代码输入）</b>
               <span style="margin-left:auto;display:flex;gap:8px">
-                <button class="btn sm pri" onclick="nmRunModel('${g.pid}')">▶ 执行规则</button>
-                <button class="btn sm" onclick="nmRunModel('${g.pid}')">↻ 重新执行</button>
+                <button class="btn sm pri" onclick="nmRunModel('${g.pid}')">▶ 保存并执行</button>
               </span></div>
             <textarea class="nmcode" spellcheck="false" oninput="nmRuleSet('${g.pid}',this.value)">${nmEsc(nmRuleGet(g.pid))}</textarea>
             ${rr ? `<div class="nmcodeerr">⚠ ${nmEsc(rr)}</div>` : ''}
@@ -4287,7 +4287,6 @@ function renderNewModel(){
   if(NM.step===3 || NM.step===4 || NM.step===5) nmSyncSections();
   let h=`<div class="ph"><h2>🧬 ${NM.mode==='edit' ? '编辑模型' : '创建模型'}${NM.mode==='edit' && NM.editVer ? ' · '+NM.editVer : ''}</h2>
       <div class="r"><button class="btn sm" onclick="goView('models')">← 返回列表</button>
-        <button class="btn sm" onclick="nmReset()">↺ 重置</button>
         <button class="btn sm pri" onclick="nmPublish()">✔ 发布模型</button></div></div>
     <div class="card" style="margin-bottom:14px"><div class="cb" style="padding:12px 18px">
       <div class="nmsteps">${NM_STEPS.map((s,i)=>{
