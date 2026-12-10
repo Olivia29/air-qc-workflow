@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.75（2026-12-10）：① 基本信息 —— 恢复「⟳ 重新生成」按钮（编码仍为置灰不可编辑，可在下一步自动生成之外手动换号） -->
 <!-- 原型版本 V3.74（2026-12-10）：① 基本信息 —— 模型编码默认空、置灰不可编辑，点「下一步」时按 MIIA-AIR-{YYMMDD}-{3位流水} 规则自动生成；删除「重新生成」按钮 -->
 <!-- 原型版本 V3.73（2026-12-10）：④ 模型整合删除「重新执行」按钮，「执行规则」改为「保存并执行」；删除创建/编辑模型页头「重置」按钮 -->
 <!-- 原型版本 V3.72（2026-12-08）：创建态步骤条改为逐级解锁——未完成当前步不可跳步；编辑态步骤全可点 -->
@@ -2668,6 +2669,16 @@ function nmGenCode(){
   var used = (NM.published||[]).filter(function(x){ return (x.code||'').indexOf(prefix) === 0; }).length;
   return prefix + String(used + 1).padStart(3, '0');
 }
+/* 手动重新生成（保留入口）：编码当前为空或需要换流水号时使用 */
+function nmRegenCode(){
+  var prev = NM.code || '', next = nmGenCode();
+  if(next === prev){
+    var m = prev.match(/^(.*-)(\d{3})$/);
+    if(m){ next = m[1] + String(Math.min(999, parseInt(m[2],10) + 1)).padStart(3,'0'); }
+  }
+  NM.code = next; renderNewModel();
+  toast('模型编码已重新生成：' + NM.code);
+}
 
 /* ---- 多选下拉（适用检查项目 / 模态）---- */
 function nmMsName(which){ return which==='exam' ? '适用检查项目' : '模态'; }
@@ -4063,9 +4074,12 @@ function nmStepBody(){
         <div class="pf2"><label>模型名称</label>
           <input class="inp" style="margin-top:0" value="${nmEsc(NM.name||'')}" oninput="NM.name=this.value"></div>
         <div class="pf2"><label>模型编码 <span class="mreq">系统自动生成</span></label>
+          <div style="display:flex;gap:8px;align-items:center">
             <input class="inp" id="nmCode" disabled placeholder="自动生成"
               value="${nmEsc(NM.code||'')}"
               style="margin-top:0;background:#F2F6FC;color:#3B4E6E;font-family:ui-monospace,Consolas,monospace;letter-spacing:.3px">
+            <button class="btn sm" style="white-space:nowrap" onclick="nmRegenCode()">⟳ 重新生成</button>
+          </div>
         </div>
       </div>
       <div class="pf2" style="margin-top:14px"><label>模型说明</label>
