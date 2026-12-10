@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.74（2026-12-10）：① 基本信息 —— 模型编码默认空、置灰不可编辑，点「下一步」时按 MIIA-AIR-{YYMMDD}-{3位流水} 规则自动生成；删除「重新生成」按钮 -->
 <!-- 原型版本 V3.73（2026-12-10）：④ 模型整合删除「重新执行」按钮，「执行规则」改为「保存并执行」；删除创建/编辑模型页头「重置」按钮 -->
 <!-- 原型版本 V3.72（2026-12-08）：创建态步骤条改为逐级解锁——未完成当前步不可跳步；编辑态步骤全可点 -->
 <!-- 原型版本 V3.71（2026-12-08）：默认落地页改为「模型列表」（首屏不再直接进创建流程） -->
@@ -2667,15 +2668,6 @@ function nmGenCode(){
   var used = (NM.published||[]).filter(function(x){ return (x.code||'').indexOf(prefix) === 0; }).length;
   return prefix + String(used + 1).padStart(3, '0');
 }
-function nmRegenCode(){
-  var prev = NM.code || '', next = nmGenCode();
-  if(next === prev){
-    var m = prev.match(/^(.*-)(\d{3})$/);
-    if(m){ next = m[1] + String(Math.min(999, parseInt(m[2],10) + 1)).padStart(3,'0'); }
-  }
-  NM.code = next; renderNewModel();
-  toast('模型编码已重新生成：' + NM.code);
-}
 
 /* ---- 多选下拉（适用检查项目 / 模态）---- */
 function nmMsName(which){ return which==='exam' ? '适用检查项目' : '模态'; }
@@ -2899,7 +2891,12 @@ function nmNextStep(){
   const m = nmGateMsg(NM.step);
   if(m){ toast(m); return; }
   if(NM.step>=NM_STEPS.length-1) return;
+  if(NM.step===0) nmEnsureCode();   /* 离开基本信息时按规则生成模型编码 */
   NM.step++; renderNewModel();
+}
+function nmEnsureCode(){
+  if(NM.mode==='edit') return;
+  if(!String(NM.code||'').trim()) NM.code = nmGenCode();
 }
 function nmPrevStep(){ if(NM.step>0){ NM.step--; renderNewModel(); } }
 function nmGo(i){ const t=Math.max(0,Math.min(NM_STEPS.length-1,i)); if(t>=2 && !NM.airId){ toast('请先选择基础 AIR 作为报告基底'); NM.step=1; renderNewModel(); return; } NM.step=t; renderNewModel(); }
@@ -3255,7 +3252,7 @@ function nmLoadCfg(cfg){
 function nmNewModel(){
   NM.mode = 'new'; NM.editId = null; NM.editVer = '';
   goView('newmodel');
-  NM.name = ''; NM.code = nmGenCode(); NM.desc = '';
+  NM.name = ''; NM.code = ''; NM.desc = '';
   NM.airId = ''; NM.uploads = [];
   NM.sel = []; NM.pick = {}; NM.slot = {}; NM.prio = {};
   NM.rules = {}; NM.rout = {}; NM.rerr = {}; NM.moff = {};
@@ -3277,11 +3274,11 @@ function nmEditModel(i){
 function nmCopyModel(i){
   const m = nmModels()[i]; if(!m) return;
   NM.mode = 'new'; NM.editId = null; NM.editVer = '';
-  NM.name = m.name + '（副本）'; NM.code = nmGenCode();
+  NM.name = m.name + '（副本）'; NM.code = '';
   nmLoadCfg(m.cfg);
   NM.step = 0;
   goView('newmodel');
-  toast('已复制为新建模型（编码已重新生成）');
+  toast('已复制为新建模型（编码将在下一步生成）');
 }
 function nmDelModel(i){
   const m = nmModels()[i]; if(!m) return;
@@ -3409,7 +3406,8 @@ function nmPublish(){ if(!NM.airId){ toast('请先选择基础 AIR 作为报告�
   const rows=nmRows().filter(r=>r.on);
   const conf=nmConflicts().filter(c=>!NM.prio[c.ph]);
   const st=nmEditStat();
-  if(!NM.name.trim()||!NM.code.trim()){ toast('请先填写模型名称与模型编码'); nmGo(0); return; }
+  if(!NM.name.trim()){ toast('请先填写模型名称'); nmGo(0); return; }
+  if(!String(NM.code||'').trim()) NM.code = nmGenCode();
   if(!NM.sel.length){ toast('请至少选择 1 个第三方小模型'); nmGo(2); return; }
   if(!rows.length){ toast('请至少勾选 1 个要拼入报告的字段'); nmGo(3); return; }
   /* 拼入位置相关校验已随「位置」字段下线，不再阻断发布 */
@@ -4060,17 +4058,14 @@ function nmStepBody(){
   const st=nmEditStat();
 
   if(NM.step===0){
-    if(!NM.code || /^\s*$/.test(NM.code)) NM.code = nmGenCode();
     return `<div class="card"><div class="ch">① 模型基本信息</div><div class="cb">
       <div class="nmgrid">
         <div class="pf2"><label>模型名称</label>
           <input class="inp" style="margin-top:0" value="${nmEsc(NM.name||'')}" oninput="NM.name=this.value"></div>
         <div class="pf2"><label>模型编码 <span class="mreq">系统自动生成</span></label>
-          <div style="display:flex;gap:8px;align-items:center">
-            <input class="inp" id="nmCode" readonly value="${nmEsc(NM.code||'')}"
+            <input class="inp" id="nmCode" disabled placeholder="自动生成"
+              value="${nmEsc(NM.code||'')}"
               style="margin-top:0;background:#F2F6FC;color:#3B4E6E;font-family:ui-monospace,Consolas,monospace;letter-spacing:.3px">
-            <button class="btn sm" style="white-space:nowrap" onclick="nmRegenCode()">⟳ 重新生成</button>
-          </div>
         </div>
       </div>
       <div class="pf2" style="margin-top:14px"><label>模型说明</label>
