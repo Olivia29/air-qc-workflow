@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.80（2026-12-21）：测试输出「拼接输出对照」改为横向两栏（AIR 原始输出 ｜ 拼接后输出），小模型入参及执行结果整块移到最后、块内左右横向并排 -->
 <!-- 原型版本 V3.79（2026-12-21）：测试输出「拼接输出对照」改三栏（左 AIR 原始输出 / 中 小模型入参及执行结果 / 右 拼接后输出），窄屏时拼接后输出落到最下方整行 -->
 <!-- 原型版本 V3.78（2026-12-21）：测试输出「拼接输出对照」新增每个小模型的原始入参 + 执行结果（左右两栏）；删除句子计数提示（N 句） -->
 <!-- 原型版本 V3.77（2026-12-21）：保存并执行弹窗改为「可编辑原始入参（结构化 JSON）」，删除工程规则代码区；确认后关闭弹窗；卡片「本次执行结果」改两栏（左原始入参 / 右执行结果） -->
@@ -942,14 +943,12 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 .nmrunc-h{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#F3F8FE;border-bottom:1px solid #E4EDF9;font-size:12.5px;font-weight:700;color:#2E4A6B}
 .nmrbcol .nmrp-sec{padding-left:0;padding-right:0}
 
-/* ===== V3.79 拼接输出对照三栏 ===== */
-.nmcmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+/* ===== V3.80 拼接输出对照：上两栏横向（AIR｜拼接后），小模型整块在最下方 ===== */
+.nmcmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 .nmbox{min-width:0}
-.nmrstack .nmrbcol+.nmrbcol{border-left:0;border-top:1px solid #E8F0FA}
-.nmrstack .nmrpin{max-height:200px}
-@media (max-width:1420px){
-  .nmcmp{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  .nmcmp .nmcmp-r{grid-column:1 / -1}
+.nmrunc .nmrpin{max-height:240px}
+@media (max-width:900px){
+  .nmcmp{grid-template-columns:minmax(0,1fr)}
 }
 </style>
 
@@ -3994,12 +3993,12 @@ function nmReportCol(sec){
     + '</div></div>';
 }
 /* ===== V3.58 纯文本段落渲染（去占位符、去来源标注） ===== */
-/* V3.79 拼接输出对照 · 中栏：每个小模型的原始入参与执行结果（上下堆叠） */
+/* V3.80 拼接输出对照 · 最下方：每个小模型一块，块内左右横向并排（左 原始入参 / 右 执行结果） */
 function nmModelRuns(rows){
   const gs=[], gi={};
   rows.forEach(r=>{ if(!gi[r.pid]){ gi[r.pid]={pid:r.pid, name:r.pname}; gs.push(gi[r.pid]); } });
-  if(!gs.length) return '<div class="mut" style="padding:4px 0">（无小模型）</div>';
-  return gs.map((g,i)=>{
+  if(!gs.length) return '';
+  const blocks = gs.map((g,i)=>{
     const out = NM.rout[g.pid] || null;
     const inp = (NM.rin && NM.rin[g.pid]) ? NM.rin[g.pid] : '';
     const right = out
@@ -4012,11 +4011,12 @@ function nmModelRuns(rows){
       : '<div class="nmrp-l mut" style="padding-left:0">（未执行）</div>';
     return '<div class="nmrunc">'
       + '<div class="nmrunc-h"><span class="nmrc-no">' + (i+1) + '</span>' + nmEsc(g.name) + '</div>'
-      + '<div class="nmrunbox-b nmrstack">'
+      + '<div class="nmrunbox-b nmrb2">'
       +   '<div class="nmrbcol"><div class="nmrp-sec">原始入参</div><pre class="nmrpin">' + (inp ? nmEsc(inp) : '<span class="mut">（未执行）</span>') + '</pre></div>'
       +   '<div class="nmrbcol"><div class="nmrp-sec">执行结果</div>' + right + '</div>'
       + '</div></div>';
   }).join('');
+  return '<div class="nmrunc-title">小模型入参及执行结果</div>' + blocks;
 }
 function nmPlainSec(findings, impression){
   function clean(arr){
@@ -4358,14 +4358,12 @@ function nmStepBody(){
             ${nmPlainSec(nmNatural(false).findings, nmNatural(false).impression)}
           </div>
           <div class="nmbox">
-            <div class="rcolh">小模型入参及执行结果</div>
-            ${nmModelRuns(rows)}
-          </div>
-          <div class="nmbox nmcmp-r">
             <div class="rcolh ok">拼接后输出</div>
             ${nmPlainSec(secs.findings, secs.impression)}
           </div>
-        </div></div></div>`:''}`;
+        </div>
+        ${nmModelRuns(rows)}
+        </div></div>`:''}`;
   }
 
   /* step 5 */
