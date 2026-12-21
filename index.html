@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.83（2026-12-21）：发布升级 · 指定机构候选行改为左侧复选框勾选（去「+ 添加」） -->
 <!-- 原型版本 V3.82（2026-12-21）：发布校验→发布升级（删除校验清单）；指定机构改为可搜索（140+ 家机构，搜索 + 已选标签 + 候选下拉） -->
 <!-- 原型版本 V3.81（2026-12-21）：预览与发布只保留「最终报告输出（运行结果）」与「发布校验」；发布范围删除「指定地区」 -->
 <!-- 原型版本 V3.80（2026-12-21）：测试输出「拼接输出对照」改为横向两栏（AIR 原始输出 ｜ 拼接后输出），小模型入参及执行结果整块移到最后、块内左右横向并排 -->
@@ -970,10 +971,11 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 .sct-clear{margin-left:auto;font-size:12px;color:#6B87B5;cursor:pointer}
 .sct-clear:hover{color:#1F3C88;text-decoration:underline}
 .sug{margin-top:9px;border:1px solid #E3ECF9;border-radius:8px;background:#fff;max-height:216px;overflow:auto}
-.sug-row{display:flex;align-items:center;justify-content:space-between;padding:7px 12px;font-size:12.5px;color:#2B3A55;cursor:pointer;border-bottom:1px solid #F1F6FD}
+.sug-row{display:flex;align-items:center;gap:9px;padding:7px 12px;font-size:12.5px;color:#2B3A55;cursor:pointer;border-bottom:1px solid #F1F6FD}
 .sug-row:last-child{border-bottom:0}
 .sug-row:hover{background:#F1F8FF}
-.sug-add{font-size:12px;color:#1890FF}
+.sug-row .chk{flex:0 0 16px;position:relative}
+.sug-org{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sug-more{padding:7px 12px;font-size:11.5px;color:#9AA6B8;background:#FAFCFF}
 .sug-empty{padding:10px 12px;font-size:12px;color:#9AA6B8}
 </style>
@@ -3432,17 +3434,17 @@ function nmModelListCard(){
 const NM_ORGS = ('南昌市第一人民医院,南昌市人民医院,南昌市中医院,南昌市妇幼保健院,南昌市第二人民医院,南昌市第三人民医院,九江市第一人民医院,九江市人民医院,九江市中医院,九江市妇幼保健院,九江市第二人民医院,九江市第三人民医院,景德镇市第一人民医院,景德镇市人民医院,景德镇市中医院,景德镇市妇幼保健院,景德镇市第二人民医院,景德镇市第三人民医院,上饶市第一人民医院,上饶市人民医院,上饶市中医院,上饶市妇幼保健院,上饶市第二人民医院,上饶市第三人民医院,赣州市第一人民医院,赣州市人民医院,赣州市中医院,赣州市妇幼保健院,赣州市第二人民医院,赣州市第三人民医院,吉安市第一人民医院,吉安市人民医院,吉安市中医院,吉安市妇幼保健院,吉安市第二人民医院,吉安市第三人民医院,宜春市第一人民医院,宜春市人民医院,宜春市中医院,宜春市妇幼保健院,宜春市第二人民医院,宜春市第三人民医院,抚州市第一人民医院,抚州市人民医院,抚州市中医院,抚州市妇幼保健院,抚州市第二人民医院,抚州市第三人民医院,萍乡市第一人民医院,萍乡市人民医院,萍乡市中医院,萍乡市妇幼保健院,萍乡市第二人民医院,萍乡市第三人民医院,新余市第一人民医院,新余市人民医院,新余市中医院,新余市妇幼保健院,新余市第二人民医院,新余市第三人民医院,鹰潭市第一人民医院,鹰潭市人民医院,鹰潭市中医院,鹰潭市妇幼保健院,鹰潭市第二人民医院,鹰潭市第三人民医院,浮梁县人民医院,乐平市人民医院,婺源县人民医院,德兴市人民医院,玉山县人民医院,铅山县人民医院,弋阳县人民医院,横峰县人民医院,余干县人民医院,鄱阳县人民医院,万年县人民医院,遂川县人民医院,泰和县人民医院,万安县人民医院,永新县人民医院,安福县人民医院,永丰县人民医院,峡江县人民医院,新干县人民医院,吉水县人民医院,吉安县人民医院,井冈山市人民医院,瑞金市人民医院,于都县人民医院,兴国县人民医院,宁都县人民医院,石城县人民医院,会昌县人民医院,安远县人民医院,寻乌县人民医院,信丰县人民医院,大余县人民医院,崇义县人民医院,龙南市人民医院,全南县人民医院,定南县人民医院,上犹县人民医院,南康区人民医院,赣县区人民医院,丰城市人民医院,樟树市人民医院,高安市人民医院,万载县人民医院,上高县人民医院,宜丰县人民医院,靖安县人民医院,奉新县人民医院,铜鼓县人民医院,修水县人民医院,武宁县人民医院,永修县人民医院,德安县人民医院,都昌县人民医院,湖口县人民医院,彭泽县人民医院,瑞昌市人民医院,共青城市人民医院,庐山市人民医院,分宜县人民医院,芦溪县人民医院,上栗县人民医院,莲花县人民医院,贵溪市人民医院,余江区人民医院,南城县人民医院,南丰县人民医院,黎川县人民医院,广昌县人民医院,崇仁县人民医院,乐安县人民医院,宜黄县人民医院,金溪县人民医院,资溪县人民医院,东乡区人民医院,进贤县人民医院,安义县人民医院,南昌县人民医院,江西省人民医院,南昌市第三医院,金华广福医院,江西省肿瘤医院,江西省妇幼保健院,南昌大学第一附属医院').split(',');
 function nmOrgMatch(q){
   q = String(q||'').trim();
-  const sel = NM.pubSel || [];
-  let list = NM_ORGS.filter(n=>sel.indexOf(n)<0);
+  let list = NM_ORGS.slice();
   if(q) list = list.filter(n=>n.indexOf(q)>=0);
   return list;
 }
 function nmOrgSugHtml(){
   const q = String(NM.orgQ||'').trim();
   const list = nmOrgMatch(q);
-  if(!list.length) return '<div class="sug-empty">' + (q ? '未找到匹配「' + nmEsc(q) + '」的机构' : '全部机构已选') + '</div>';
+  if(!list.length) return '<div class="sug-empty">' + (q ? '未找到匹配「' + nmEsc(q) + '」的机构' : '暂无机构') + '</div>';
+  const sel = NM.pubSel || [];
   const MAX = 10, show = list.slice(0, MAX);
-  return show.map(n=>'<div class="sug-row" onmousedown="nmPubPick(\'' + n + '\')"><span>' + nmEsc(n) + '</span><span class="sug-add">+ 添加</span></div>').join('')
+  return show.map(n=>'<div class="sug-row" onmousedown="nmPubPick(\'' + n + '\')"><span class="chk' + (sel.indexOf(n)>=0?' on':'') + '"></span><span class="sug-org">' + nmEsc(n) + '</span></div>').join('')
     + (list.length > MAX ? '<div class="sug-more">共 ' + list.length + ' 家匹配，继续输入关键字缩小范围</div>' : '');
 }
 function nmOrgSearch(v){
@@ -3453,10 +3455,12 @@ function nmOrgSearch(v){
   if(c) c.textContent = nmOrgMatch(v).length + ' 家匹配';
 }
 function nmPubPick(n){
-  NM.pubSel = (NM.pubSel || []).concat([n]);
+  const sel = NM.pubSel = NM.pubSel || [];
+  const i = sel.indexOf(n);
+  if(i >= 0) sel.splice(i, 1); else sel.push(n);
   renderNewModel();
-  const i = document.getElementById('orgQ');
-  if(i) i.focus();
+  const q = document.getElementById('orgQ');
+  if(q) q.focus();
 }
 function nmPubClearOrgs(){ NM.pubSel = []; renderNewModel(); }
 function nmPubScopeSet(v){ NM.pubScope = v; NM.pubSel = []; NM.orgQ = ''; renderNewModel(); }
