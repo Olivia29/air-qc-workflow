@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.76（2026-12-21）：④ 模型整合删除「全部执行」；小模型「保存并执行」改为弹窗（原始入参 + 代码框 + 确认执行 → 左入参 / 右结果）；「运行拼接」改名「流程测试」 -->
 <!-- 原型版本 V3.75（2026-12-10）：① 基本信息 —— 恢复「⟳ 重新生成」按钮（编码仍为置灰不可编辑，可在下一步自动生成之外手动换号） -->
 <!-- 原型版本 V3.74（2026-12-10）：① 基本信息 —— 模型编码默认空、置灰不可编辑，点「下一步」时按 MIIA-AIR-{YYMMDD}-{3位流水} 规则自动生成；删除「重新生成」按钮 -->
 <!-- 原型版本 V3.73（2026-12-10）：④ 模型整合删除「重新执行」按钮，「执行规则」改为「保存并执行」；删除创建/编辑模型页头「重置」按钮 -->
@@ -918,6 +919,20 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 /* ===== V3.72 步骤条门禁：未解锁步骤不可点 ===== */
 .nmstep.lock{opacity:.55;cursor:not-allowed;filter:grayscale(.35)}
 .nmstep.lock:hover{border-color:#DCE6F5;background:#fff}
+
+/* ===== V3.76 保存并执行弹窗 ===== */
+.modal.execmodal{width:min(1040px,96vw);max-width:96vw}
+.execmodal .mb{max-height:70vh;overflow:auto}
+.exgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:stretch}
+.excol{min-width:0;display:flex;flex-direction:column;border:1px solid #E3ECF9;border-radius:9px;background:#F8FAFE;overflow:hidden}
+.exh{padding:9px 12px;font-size:12px;font-weight:700;color:#1F3C88;background:#F1F6FD;border-bottom:1px solid #E3ECF9}
+.expre{margin:0;padding:10px 12px;font-family:Consolas,"Courier New",monospace;font-size:11.5px;line-height:1.75;color:#2B3A55;white-space:pre-wrap;word-break:break-all;max-height:272px;overflow:auto}
+.excode{width:100%;box-sizing:border-box;border:0;outline:none;resize:none;height:272px;padding:10px 12px;font-family:Consolas,"Courier New",monospace;font-size:11.5px;line-height:1.75;color:#2B3A55;background:#F8FAFE}
+.exres{margin-top:14px}
+.exsec{padding:8px 12px 2px;font-size:11px;color:#8AA0C8;letter-spacing:.4px}
+.exline{padding:2px 12px;font-size:12.5px;color:#1F2D42;line-height:1.8}
+.exline.mut{color:#9AA6B8}
+.exerr{margin:10px 12px;padding:8px 10px;border-radius:7px;background:#FFF2F0;border:1px solid #FFD8D2;color:#C0392B;font-size:12px}
 </style>
 
 </head>
@@ -1170,6 +1185,29 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 </div>
 
 <div class="toast" id="toast"></div>
+
+<!-- V3.76 保存并执行弹窗：原始入参 + 代码框 + 确认执行 → 左入参 / 右结果 -->
+<div class="modal-mask" id="mkExec" onclick="if(event.target===this)nmExecClose()">
+  <div class="modal execmodal">
+    <div class="mh"><span id="execTitle">保存并执行</span><span class="mclose" onclick="nmExecClose()">×</span></div>
+    <div class="mb">
+      <div class="exgrid">
+        <div class="excol"><div class="exh">原始入参</div><pre class="expre" id="execIn"></pre></div>
+        <div class="excol"><div class="exh">工程规则（代码）</div><textarea class="excode" id="execCode" spellcheck="false" oninput="nmExecCodeSet()"></textarea></div>
+      </div>
+      <div class="exres" id="execRes" style="display:none">
+        <div class="exgrid">
+          <div class="excol"><div class="exh">本次输入的原始入参</div><pre class="expre" id="execResIn"></pre></div>
+          <div class="excol"><div class="exh">本次执行结果</div><div id="execResOut"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="mf">
+      <button class="btn" id="execCancel" onclick="nmExecClose()">取消</button>
+      <button class="btn pri" id="execOk" onclick="nmExecRun()">确认</button>
+    </div>
+  </div>
+</div>
 <div class="modal-mask" id="maskImp"><div class="modal imp-modal">
   <div class="mh">导入数据<span class="mclose" onclick="closeImp()">×</span></div>
   <div class="mb">
@@ -2885,7 +2923,7 @@ function nmGateMsg(i){
   if(i===2 && !NM.sel.length) return '请至少选择 1 个第三方小模型';
   if(i===4){
     if(!NM.uploads.length) return '请先导入 1 条测试影像';
-    if(!NM.ran) return '请先运行拼接，确认输出结果';
+    if(!NM.ran) return '请先完成流程测试，确认输出结果';
   }
   return '';
 }
@@ -3022,7 +3060,7 @@ function nmSrcConfirm(){
   NM.ran = false;
   nmSrcClose();
   renderNewModel();
-  toast('已导入 ' + ids.length + ' 条影像，可在下方列表选择一条运行拼接');
+  toast('已导入 ' + ids.length + ' 条影像，可在下方列表选择一条进行流程测试');
 }
 function nmSrcRowsAll(){
   const f = NM.srcF || {};
@@ -3639,30 +3677,55 @@ function nmRunRule(pid){
     return { error: String((e && e.message) || e) };
   }
 }
-/* ▶ 执行单个小模型的规则：跑一次、存档、刷新卡片内结果 */
-function nmRunModel(pid){
-  const name = (nmSmall(pid) || {}).name || pid;
-  const o = nmRunRule(pid);
-  const ts = new Date().toTimeString().slice(0,8);
-  NM.rout[pid] = { findings: o.findings||[], impression: o.impression||[], err: o.error||null, ts: ts };
-  NM.rerr[pid] = o.error || null;
-  renderNewModel();
-  toast(o.error ? ('执行失败：' + o.error) : ('已执行「' + name + '」· 生成片段 ' + ((o.findings||[]).length + (o.impression||[]).length) + ' 条'));
+/* ▶ 保存并执行：弹窗内看原始入参 + 改代码 + 确认执行 → 左入参 / 右结果 */
+function nmRuleInput(pid){
+  const p = nmSmall(pid) || {name:pid};
+  const fields = {};
+  nmRows().filter(r=>r.pid===pid && r.on).forEach(r=>{ fields[r.key]=r.val; });
+  return { model: p.name, fields: fields };
 }
-/* ▶ 全部执行（自动跳过已停用的模型） */
-function nmRunAll(){
-  const ts = new Date().toTimeString().slice(0,8);
-  let okN = 0, errN = 0, frag = 0;
-  nmRows().reduce((m,r)=>{ m[r.pid]=1; return m; }, {});
-  Object.keys(nmRows().reduce((m,r)=>{ m[r.pid]=1; return m; }, {})).forEach(pid=>{
-    if(NM.moff[pid]) return;
-    const o = nmRunRule(pid);
-    NM.rout[pid] = { findings:o.findings||[], impression:o.impression||[], err:o.error||null, ts:ts };
-    NM.rerr[pid] = o.error || null;
-    if(o.error) errN++; else { okN++; frag += (o.findings||[]).length + (o.impression||[]).length; }
-  });
+function nmExecOpen(pid){
+  NM.execPid = pid;
+  NM.execInput = nmRuleInput(pid);
+  const p = nmSmall(pid) || {name:pid};
+  document.getElementById('execTitle').textContent = '保存并执行 · ' + p.name;
+  document.getElementById('execIn').textContent = JSON.stringify(NM.execInput, null, 2);
+  document.getElementById('execCode').value = nmRuleGet(pid);
+  document.getElementById('execRes').style.display = 'none';
+  document.getElementById('execCancel').textContent = '取消';
+  document.getElementById('mkExec').classList.add('show');
+}
+function nmExecClose(){ document.getElementById('mkExec').classList.remove('show'); }
+function nmExecCodeSet(){
+  if(!NM.execPid) return;
+  NM.rules[NM.execPid] = document.getElementById('execCode').value;
+  NM.rerr[NM.execPid] = null; delete NM.rout[NM.execPid];
+}
+function nmExecRun(){
+  const pid = NM.execPid;
+  if(!pid) return;
+  const code = document.getElementById('execCode').value;
+  NM.rules[pid] = code; NM.rerr[pid] = null;
+  let res;
+  try{
+    const fn = new Function('input', code + '\n;return (typeof build==="function") ? build(input) : {findings:[],impression:[]};');
+    const r = fn(NM.execInput) || {};
+    res = { findings: r.findings||[], impression: r.impression||[], err: null };
+  }catch(e){
+    res = { findings: [], impression: [], err: String((e && e.message) || e) };
+  }
+  NM.rout[pid] = { findings: res.findings, impression: res.impression, err: res.err, ts: new Date().toTimeString().slice(0,8) };
+  NM.rerr[pid] = res.err;
   renderNewModel();
-  toast('已执行 ' + (okN+errN) + ' 个小模型' + (errN?('（'+errN+' 个失败）'):'') + ' · 生成片段 ' + frag + ' 条');
+  document.getElementById('execResIn').textContent = JSON.stringify(NM.execInput, null, 2);
+  document.getElementById('execResOut').innerHTML = res.err
+    ? '<div class="exerr">⚠ ' + nmEsc(res.err) + '</div>'
+    : '<div class="exsec">影像所见</div>'
+      + (res.findings.length ? res.findings.map(x=>'<div class="exline">' + nmEsc(x) + '</div>').join('') : '<div class="exline mut">（无片段）</div>')
+      + '<div class="exsec">诊断意见</div>'
+      + (res.impression.length ? res.impression.map(x=>'<div class="exline">' + nmEsc(x) + '</div>').join('') : '<div class="exline mut">（无片段）</div>');
+  document.getElementById('execRes').style.display = 'block';
+  document.getElementById('execCancel').textContent = '关闭';
 }
 function nmRuleCheck(pid){
   const r = nmRunRule(pid);
@@ -4170,7 +4233,7 @@ function nmStepBody(){
           <div class="nmcodebox">
             <div class="nmcodeh"><b>工程规则（代码输入）</b>
               <span style="margin-left:auto;display:flex;gap:8px">
-                <button class="btn sm pri" onclick="nmRunModel('${g.pid}')">▶ 保存并执行</button>
+                <button class="btn sm pri" onclick="nmExecOpen('${g.pid}')">▶ 保存并执行</button>
               </span></div>
             <textarea class="nmcode" spellcheck="false" oninput="nmRuleSet('${g.pid}',this.value)">${nmEsc(nmRuleGet(g.pid))}</textarea>
             ${rr ? `<div class="nmcodeerr">⚠ ${nmEsc(rr)}</div>` : ''}
@@ -4179,8 +4242,7 @@ function nmStepBody(){
         </div></div>`;
     }).join('');
     return `<div class="card"><div class="ch">④ 小模型工程规则
-        <span class="r"><span class="tag green">参与整合 ${gs.length} / ${gs.length} 个</span>
-          <button class="btn sm pri" onclick="nmRunAll()">▶ 全部执行</button></span></div>
+        <span class="r"><span class="tag green">参与整合 ${gs.length} / ${gs.length} 个</span></span></div>
       </div>
       ${cards}`;
   }
@@ -4235,7 +4297,7 @@ function nmStepBody(){
         + (i<arr.length-1?'<div class="conn done"></div>':'')).join('')
     }</div>`;
     return `<div class="card"><div class="ch">⑤ 导入影像，测试拼接输出
-        <span class="r"><button class="btn sm pri" onclick="nmRun()" ${NM.running?'disabled':''}>${NM.running?'⏳ 拼接中…':'▶ 运行拼接'}</button></span></div>
+        <span class="r"><button class="btn sm pri" onclick="nmRun()" ${NM.running?'disabled':''}>${NM.running?'⏳ 测试中…':'▶ 流程测试'}</button></span></div>
       <div class="srcbar">
         <span class="lb">影像来源</span>
         <button class="srcbtn" onclick="nmOpenSrc('cloud')"><span class="ic">☁</span>云导入</button>
