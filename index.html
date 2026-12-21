@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.86（2026-12-21）：模型列表操作列新增「发布」→ 选择机构弹窗（已发布机构置灰不可选） -->
 <!-- 原型版本 V3.85（2026-12-21）：发布升级 · 发布范围新增「只发布，不选机构」选项 -->
 <!-- 原型版本 V3.84（2026-12-21）：保存并发布/升级不再强制选择机构（指定机构未选时按全部机构发布，去掉未选提示与拦截） -->
 <!-- 原型版本 V3.83（2026-12-21）：发布升级 · 指定机构候选行改为左侧复选框勾选（去「+ 添加」） -->
@@ -980,6 +981,22 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 .sug-org{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sug-more{padding:7px 12px;font-size:11.5px;color:#9AA6B8;background:#FAFCFF}
 .sug-empty{padding:10px 12px;font-size:12px;color:#9AA6B8}
+
+/* ===== V3.86 模型列表 · 发布选机构弹窗 ===== */
+.modal.pobmodal{width:min(640px,94vw)}
+.pob-info{display:flex;align-items:center;gap:10px;font-size:12.5px;color:#2E4A6B}
+.pob-done{margin-left:auto;font-size:12px;color:#8AA0C8}
+.pob-list{margin-top:10px;max-height:300px}
+.pob-row{display:flex;align-items:center;gap:9px;padding:8px 12px;font-size:12.5px;color:#2B3A55;cursor:pointer;border-bottom:1px solid #F1F6FD}
+.pob-row:last-child{border-bottom:0}
+.pob-row:hover{background:#F1F8FF}
+.pob-row.dis{color:#B3BFD2;background:#FAFBFE;cursor:not-allowed}
+.pob-row.dis:hover{background:#FAFBFE}
+.pob-row .chk{flex:0 0 16px}
+.pob-row.dis .chk{background:#EDF1F7;border-color:#DDE4EF}
+.pob-org{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pob-tag{font-size:11px;color:#1890FF}
+.pob-tag.done{color:#B3BFD2}
 </style>
 
 </head>
@@ -1231,6 +1248,29 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
   </div>
 </div>
 
+
+<!-- V3.86 模型列表 · 发布：选择机构（已发布机构不可选） -->
+<div class="modal-mask" id="mkPubOrg" onclick="if(event.target===this)nmPubOrgClose()">
+  <div class="modal pobmodal">
+    <div class="mh" style="display:flex;align-items:center">
+      <span id="pubOrgTitle">发布</span>
+      <span onclick="nmPubOrgClose()" style="margin-left:auto;cursor:pointer;color:#8AA0C8;font-weight:400;font-size:18px;line-height:1">×</span>
+    </div>
+    <div class="mb">
+      <div class="pob-info"><span id="pubOrgInfo"></span><span id="pubOrgDone" class="pob-done"></span></div>
+      <div class="scrow" style="margin-top:10px">
+        <input id="pubOrgQ" class="inp scq" placeholder="搜索机构名称（如：南昌市 / 人民医院 / 浮梁）" oninput="nmPubOrgSearch(this.value)" autocomplete="off">
+        <span id="pubOrgCnt" class="scnt"></span>
+      </div>
+      <div class="sug pob-list" id="pubOrgSug"></div>
+    </div>
+    <div class="mf" style="align-items:center">
+      <span id="pubOrgSelCnt" style="margin-right:auto;font-size:12px;color:#4B6285">已选 0 家</span>
+      <button class="btn" onclick="nmPubOrgClose()">取消</button>
+      <button class="btn pri" id="pubOrgOk" onclick="nmPubOrgConfirm()">确认发布</button>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <!-- V3.77 保存并执行弹窗：可编辑原始入参（结构化 JSON） -->
@@ -3380,6 +3420,76 @@ function nmDelModel(i){
   renderNewModel();
   toast('已删除模型');
 }
+
+/* ===== V3.86 模型列表 · 发布（选择机构；已发布的机构不可选） ===== */
+function nmModelOrgList(m){
+  const r = String((m && m.range) || '');
+  if(r.indexOf('机构：') === 0) return r.slice(3).split('、').filter(Boolean);
+  return [];
+}
+function nmPubOrgOpen(idx){
+  const m = nmModels()[idx];
+  if(!m) return;
+  NM.pubOrgIdx = idx;
+  NM.pubOrgQ = '';
+  NM.pubOrgSel = [];
+  document.getElementById('pubOrgTitle').textContent = '发布 · ' + m.name;
+  document.getElementById('pubOrgQ').value = '';
+  document.getElementById('pubOrgInfo').innerHTML = '<b>' + nmEsc(m.code || '') + '</b>'
+    + (m.ver ? ' · ' + nmEsc(m.ver) : '') + (m.air ? ' · ' + nmEsc(m.air) : '');
+  document.getElementById('mkPubOrg').classList.add('show');
+  nmPubOrgPaint();
+}
+function nmPubOrgPaint(){
+  const m = nmModels()[NM.pubOrgIdx] || {};
+  const done = nmModelOrgList(m);
+  const all = (m.range === '全部机构');
+  const q = String(NM.pubOrgQ || '').trim();
+  let list = NM_ORGS.filter(n => !q || n.indexOf(q) >= 0);
+  /* 已发布的排在最前面（置灰），便于看到哪些已发过 */
+  list = list.slice().sort((a, b) => ((all || done.indexOf(b) >= 0) ? 1 : 0) - ((all || done.indexOf(a) >= 0) ? 1 : 0));
+  const sel = NM.pubOrgSel || [];
+  const MAX = 60;
+  const rows = list.slice(0, MAX).map(n => {
+    const isDone = all || done.indexOf(n) >= 0;
+    const on = sel.indexOf(n) >= 0;
+    return '<div class="pob-row' + (isDone ? ' dis' : '') + '"'
+      + (isDone ? '' : ' onmousedown="nmPubOrgPick(\'' + n + '\')"')
+      + '><span class="chk' + ((isDone || on) ? ' on' : '') + '"></span>'
+      + '<span class="pob-org">' + nmEsc(n) + '</span>'
+      + (isDone ? '<span class="pob-tag done">已发布</span>' : (on ? '<span class="pob-tag">待发布</span>' : ''))
+      + '</div>';
+  }).join('');
+  document.getElementById('pubOrgSug').innerHTML = rows || '<div class="sug-empty">未找到匹配「' + nmEsc(q) + '」的机构</div>';
+  document.getElementById('pubOrgCnt').textContent = list.length + ' 家';
+  document.getElementById('pubOrgDone').textContent = all ? '已发布：全部机构' : ('已发布 ' + done.length + ' 家');
+  document.getElementById('pubOrgSelCnt').textContent = '已选 ' + sel.length + ' 家';
+  document.getElementById('pubOrgOk').disabled = sel.length === 0;
+}
+function nmPubOrgSearch(v){ NM.pubOrgQ = v; nmPubOrgPaint(); }
+function nmPubOrgPick(n){
+  const m = nmModels()[NM.pubOrgIdx] || {};
+  if(m.range === '全部机构' || nmModelOrgList(m).indexOf(n) >= 0) return;
+  const sel = NM.pubOrgSel = NM.pubOrgSel || [];
+  const i = sel.indexOf(n);
+  if(i >= 0) sel.splice(i, 1); else sel.push(n);
+  nmPubOrgPaint();
+}
+function nmPubOrgClose(){ document.getElementById('mkPubOrg').classList.remove('show'); }
+function nmPubOrgConfirm(){
+  const m = nmModels()[NM.pubOrgIdx];
+  if(!m) return;
+  const add = (NM.pubOrgSel || []).slice();
+  if(!add.length) return;
+  const uniq = nmModelOrgList(m).slice();
+  add.forEach(n => { if(uniq.indexOf(n) < 0) uniq.push(n); });
+  m.range = '机构：' + uniq.join('、');
+  (NM.published || []).forEach(p => { if(p.code === m.code && p.ver === m.ver) p.range = m.range; });
+  NM.pubOrgSel = [];
+  nmPubOrgClose();
+  renderModels();
+  toast('已发布到 ' + add.length + ' 家机构：' + add.join('、'));
+}
 function renderModels(){
   const host=$('#modelsHost');
   if(host) host.innerHTML = nmModelListCard();
@@ -3405,6 +3515,7 @@ function nmModelListCard(){
       <td><div class="tb-desc" title="${nmEsc(m.desc||'')}">${nmEsc(m.desc||'—')}</div></td>
       <td class="mut" style="font-size:12px">${nmEsc(m.at||'—')}</td>
       <td style="white-space:nowrap;text-align:right">
+        <button class="btn linkbtn" onclick="nmPubOrgOpen(${idx})">发布</button>
         <button class="btn linkbtn" onclick="nmEditModel(${idx})">编辑</button>
         <button class="btn linkbtn danger" onclick="nmDelModel(${idx})">删除</button>
       </td></tr>`;
