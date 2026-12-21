@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.81（2026-12-21）：预览与发布只保留「最终报告输出（运行结果）」与「发布校验」；发布范围删除「指定地区」 -->
 <!-- 原型版本 V3.80（2026-12-21）：测试输出「拼接输出对照」改为横向两栏（AIR 原始输出 ｜ 拼接后输出），小模型入参及执行结果整块移到最后、块内左右横向并排 -->
 <!-- 原型版本 V3.79（2026-12-21）：测试输出「拼接输出对照」改三栏（左 AIR 原始输出 / 中 小模型入参及执行结果 / 右 拼接后输出），窄屏时拼接后输出落到最下方整行 -->
 <!-- 原型版本 V3.78（2026-12-21）：测试输出「拼接输出对照」新增每个小模型的原始入参 + 执行结果（左右两栏）；删除句子计数提示（N 句） -->
@@ -3403,24 +3404,21 @@ function nmModelListCard(){
 }
 /* ===== V3.58 发布范围与版本撤回 ===== */
 function nmPubScopeUI(){
-  const mode = NM.pubScope || 'all';
+  const mode = (NM.pubScope === 'orgs') ? 'orgs' : 'all';
   const ORGS = ['浮梁县人民医院','江西省人民医院','金华广福医院','遂川县人民医院',
                 '九江市第一人民医院','上饶市人民医院','赣州市人民医院','南昌市第三医院'];
-  const REGIONS = ['南昌市','九江市','景德镇市','上饶市','赣州市','吉安市','宜春市','抚州市'];
   const sel = NM.pubSel || [];
   const chips = (list) => list.map(n =>
     '<button type="button" class="chip' + (sel.indexOf(n) >= 0 ? ' on' : '') + '" onclick="nmPubToggle(\'' + n + '\')">' + n + '</button>'
   ).join('');
   let pick = '';
   if(mode === 'orgs')        pick = '<div class="chips">' + chips(ORGS) + '</div>';
-  else if(mode === 'region') pick = '<div class="chips">' + chips(REGIONS) + '</div>';
   const warn = (mode !== 'all' && !sel.length) ? '<span class="chip-warn">请至少选择 1 个</span>' : '';
   return '<div style="margin-top:12px;display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap">'
     + '<div style="display:flex;align-items:center;gap:8px"><span style="font-size:12.5px;color:#4B6285">发布范围</span>'
     + '<select class="inp" style="width:150px;margin:0" onchange="nmPubScopeSet(this.value)">'
     + '<option value="all"' + (mode==='all'?' selected':'') + '>全部机构</option>'
     + '<option value="orgs"' + (mode==='orgs'?' selected':'') + '>指定机构</option>'
-    + '<option value="region"' + (mode==='region'?' selected':'') + '>指定地区</option>'
     + '</select></div>' + pick + warn + '</div>';
 }
 function nmPubScopeSet(v){ NM.pubScope = v; NM.pubSel = []; renderNewModel(); }
@@ -3433,7 +3431,7 @@ function nmScopeText(){
   const m = NM.pubScope || 'all';
   if(m === 'all') return '全部机构';
   if(!(NM.pubSel||[]).length) return '未选择';
-  return (m === 'orgs' ? '机构：' : '地区：') + NM.pubSel.join('、');
+  return '机构：' + NM.pubSel.join('、');
 }
 function nmNextVer(code){
   /* 已存在模型：在其当前版本上 +1；新模型：从 V1.0 起 */
@@ -4105,7 +4103,7 @@ function nmChecks(){
     {k:'工程规则', ok: errM.length===0, step:3, why: errM.length ? (errM.length+' 个小模型的工程规则执行失败') : ''},
     {k:'字段引用', ok: badRef===0, step:3, why: badRef ? (badRef+' 处字段引用无法解析') : ''},
     {k:'测试影像', ok: !!NM.ran, step:4, why:'尚未在「测试输出」跑过影像'},
-    {k:'发布范围', ok: scopeOk, step:5, why:'未选择机构或地区'}
+    {k:'发布范围', ok: scopeOk, step:5, why:'未选择机构'}
   ];
 }
 function nmCheckCard(){
@@ -4382,7 +4380,6 @@ function nmStepBody(){
       <div style="margin-top:10px;font-size:12px;color:#62779E">
         共 ${secs.findings.length+secs.impression.length} 句 · 其中第三方拼入 ${secs.findings.concat(secs.impression).filter(x=>x.kind==='spliced').length} 句
       </div></div></div>
-    ${nmCorpusCard()}
     ${nmCheckCard()}
     ${NM.published.length?`<div class="card"><div class="ch">✔ 已创建的模型 <span class="r"><span class="tag green">${NM.published.length} 个</span></span></div>
       <div class="cb" style="padding:4px 0 0"><table class="tb">
