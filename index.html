@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.85（2026-12-21）：发布升级 · 发布范围新增「只发布，不选机构」选项 -->
 <!-- 原型版本 V3.84（2026-12-21）：保存并发布/升级不再强制选择机构（指定机构未选时按全部机构发布，去掉未选提示与拦截） -->
 <!-- 原型版本 V3.83（2026-12-21）：发布升级 · 指定机构候选行改为左侧复选框勾选（去「+ 添加」） -->
 <!-- 原型版本 V3.82（2026-12-21）：发布校验→发布升级（删除校验清单）；指定机构改为可搜索（140+ 家机构，搜索 + 已选标签 + 候选下拉） -->
@@ -3471,7 +3472,7 @@ function nmPubToggle(n){
   renderNewModel();
 }
 function nmPubScopeUI(){
-  const mode = (NM.pubScope === 'orgs') ? 'orgs' : 'all';
+  const mode = (NM.pubScope === 'orgs') ? 'orgs' : (NM.pubScope === 'none' ? 'none' : 'all');
   const sel = NM.pubSel || [];
   let pick = '';
   if(mode === 'orgs'){
@@ -3491,10 +3492,12 @@ function nmPubScopeUI(){
     + '<select class="inp scsel" onchange="nmPubScopeSet(this.value)">'
     + '<option value="all"' + (mode==='all'?' selected':'') + '>全部机构</option>'
     + '<option value="orgs"' + (mode==='orgs'?' selected':'') + '>指定机构</option>'
+    + '<option value="none"' + (mode==='none'?' selected':'') + '>只发布，不选机构</option>'
     + '</select></div>' + pick + '</div>';
 }
 function nmScopeText(){
   const m = NM.pubScope || 'all';
+  if(m === 'none') return '只发布，不选机构';
   if(m === 'all') return '全部机构';
   if(!(NM.pubSel||[]).length) return '全部机构';
   return '机构：' + NM.pubSel.join('、');
