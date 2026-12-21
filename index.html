@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.84（2026-12-21）：保存并发布/升级不再强制选择机构（指定机构未选时按全部机构发布，去掉未选提示与拦截） -->
 <!-- 原型版本 V3.83（2026-12-21）：发布升级 · 指定机构候选行改为左侧复选框勾选（去「+ 添加」） -->
 <!-- 原型版本 V3.82（2026-12-21）：发布校验→发布升级（删除校验清单）；指定机构改为可搜索（140+ 家机构，搜索 + 已选标签 + 候选下拉） -->
 <!-- 原型版本 V3.81（2026-12-21）：预览与发布只保留「最终报告输出（运行结果）」与「发布校验」；发布范围删除「指定地区」 -->
@@ -3481,7 +3482,7 @@ function nmPubScopeUI(){
           ? '<div class="sctags"><span class="sct-l">已选 ' + sel.length + ' 家</span>'
             + sel.map(n=>'<span class="stag">' + nmEsc(n) + '<b onclick="nmPubToggle(\'' + n + '\')" title="移除">×</b></span>').join('')
             + '<span class="sct-clear" onclick="nmPubClearOrgs()">清空</span></div>'
-          : '<div class="sctags"><span class="sct-l">已选 0 家</span><span class="chip-warn">请至少选择 1 个</span></div>')
+          : '<div class="sctags"><span class="sct-l">已选 0 家</span><span class="mut" style="font-size:12px">未选时不限机构</span></div>')
       + '<div class="sug" id="orgSug">' + nmOrgSugHtml() + '</div>'
       + '</div>';
   }
@@ -3495,7 +3496,7 @@ function nmPubScopeUI(){
 function nmScopeText(){
   const m = NM.pubScope || 'all';
   if(m === 'all') return '全部机构';
-  if(!(NM.pubSel||[]).length) return '未选择';
+  if(!(NM.pubSel||[]).length) return '全部机构';
   return '机构：' + NM.pubSel.join('、');
 }
 function nmNextVer(code){
@@ -3536,8 +3537,6 @@ function nmPublish(){ if(!NM.airId){ toast('请先选择基础 AIR 作为报告�
   /* 拼入位置相关校验已随「位置」字段下线，不再阻断发布 */
   if(nmBadRefs()){ toast('报告里有 '+nmBadRefs()+' 处字段引用无法解析，请回到「字段拼接」检查（模型/字段是否可用）'); nmGo(3); return; }
   if(!NM.ran){ toast('请先在「测试输出」里选一条影像跑一遍拼接结果'); nmGo(4); return; }
-  if((NM.pubScope||'all') !== 'all' && !(NM.pubSel||[]).length){
-    toast('请至少选择 1 个机构作为发布范围'); return; }
   const __ver = nmNextVer(NM.code);
   const __cfg = nmSnapshot();
   if(NM.mode === 'edit' && NM.editId != null){
