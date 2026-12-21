@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.87（2026-12-21）：修「发布」选机构弹窗复选框无样式（弹窗在 #pg-newmodel 之外，补齐独立 .pob-row .chk 样式） -->
 <!-- 原型版本 V3.86（2026-12-21）：模型列表操作列新增「发布」→ 选择机构弹窗（已发布机构置灰不可选） -->
 <!-- 原型版本 V3.85（2026-12-21）：发布升级 · 发布范围新增「只发布，不选机构」选项 -->
 <!-- 原型版本 V3.84（2026-12-21）：保存并发布/升级不再强制选择机构（指定机构未选时按全部机构发布，去掉未选提示与拦截） -->
@@ -992,8 +993,12 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 .pob-row:hover{background:#F1F8FF}
 .pob-row.dis{color:#B3BFD2;background:#FAFBFE;cursor:not-allowed}
 .pob-row.dis:hover{background:#FAFBFE}
-.pob-row .chk{flex:0 0 16px}
+.pob-row .chk{flex:0 0 16px;width:16px;height:16px;border-radius:3px;border:1px solid #C9CDD4;background:#fff;display:inline-block;position:relative;box-sizing:border-box}
+.pob-row .chk.on{background:#0B63CE;border-color:#0B63CE}
+.pob-row .chk.on:after{content:'';position:absolute;left:4px;top:1px;width:5px;height:9px;border:2px solid #fff;border-top:0;border-left:0;transform:rotate(42deg)}
 .pob-row.dis .chk{background:#EDF1F7;border-color:#DDE4EF}
+.pob-row.dis .chk.on{background:#E6ECF5;border-color:#D6DFEC}
+.pob-row.dis .chk.on:after{border-color:#B3BFD2}
 .pob-org{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pob-tag{font-size:11px;color:#1890FF}
 .pob-tag.done{color:#B3BFD2}
