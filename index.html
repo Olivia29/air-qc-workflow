@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.77（2026-12-21）：保存并执行弹窗改为「可编辑原始入参（结构化 JSON）」，删除工程规则代码区；确认后关闭弹窗；卡片「本次执行结果」改两栏（左原始入参 / 右执行结果） -->
 <!-- 原型版本 V3.76（2026-12-21）：④ 模型整合删除「全部执行」；小模型「保存并执行」改为弹窗（原始入参 + 代码框 + 确认执行 → 左入参 / 右结果）；「运行拼接」改名「流程测试」 -->
 <!-- 原型版本 V3.75（2026-12-10）：① 基本信息 —— 恢复「⟳ 重新生成」按钮（编码仍为置灰不可编辑，可在下一步自动生成之外手动换号） -->
 <!-- 原型版本 V3.74（2026-12-10）：① 基本信息 —— 模型编码默认空、置灰不可编辑，点「下一步」时按 MIIA-AIR-{YYMMDD}-{3位流水} 规则自动生成；删除「重新生成」按钮 -->
@@ -920,19 +921,18 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 .nmstep.lock{opacity:.55;cursor:not-allowed;filter:grayscale(.35)}
 .nmstep.lock:hover{border-color:#DCE6F5;background:#fff}
 
-/* ===== V3.76 保存并执行弹窗 ===== */
-.modal.execmodal{width:min(1040px,96vw);max-width:96vw}
-.execmodal .mb{max-height:70vh;overflow:auto}
-.exgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:stretch}
-.excol{min-width:0;display:flex;flex-direction:column;border:1px solid #E3ECF9;border-radius:9px;background:#F8FAFE;overflow:hidden}
-.exh{padding:9px 12px;font-size:12px;font-weight:700;color:#1F3C88;background:#F1F6FD;border-bottom:1px solid #E3ECF9}
-.expre{margin:0;padding:10px 12px;font-family:Consolas,"Courier New",monospace;font-size:11.5px;line-height:1.75;color:#2B3A55;white-space:pre-wrap;word-break:break-all;max-height:272px;overflow:auto}
-.excode{width:100%;box-sizing:border-box;border:0;outline:none;resize:none;height:272px;padding:10px 12px;font-family:Consolas,"Courier New",monospace;font-size:11.5px;line-height:1.75;color:#2B3A55;background:#F8FAFE}
-.exres{margin-top:14px}
-.exsec{padding:8px 12px 2px;font-size:11px;color:#8AA0C8;letter-spacing:.4px}
-.exline{padding:2px 12px;font-size:12.5px;color:#1F2D42;line-height:1.8}
-.exline.mut{color:#9AA6B8}
-.exerr{margin:10px 12px;padding:8px 10px;border-radius:7px;background:#FFF2F0;border:1px solid #FFD8D2;color:#C0392B;font-size:12px}
+/* ===== V3.77 保存并执行弹窗（可编辑原始入参）+ 卡片结果两栏 ===== */
+.modal.execmodal{width:min(760px,94vw);max-width:94vw}
+.execmodal .mb{max-height:66vh;overflow:auto}
+.exh{padding:0 0 8px;font-size:12.5px;font-weight:700;color:#1F3C88}
+.exin{width:100%;box-sizing:border-box;height:300px;resize:vertical;border:1px solid #D9E5F5;border-radius:9px;background:#F8FAFE;padding:10px 12px;outline:none;font-family:Consolas,"Courier New",monospace;font-size:12px;line-height:1.75;color:#2B3A55}
+.exin:focus{border-color:#4096FF;background:#fff}
+.exerr2{margin-top:10px;padding:8px 10px;border-radius:7px;background:#FFF2F0;border:1px solid #FFD8D2;color:#C0392B;font-size:12px}
+.nmrb2{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.nmrbcol{min-width:0;padding:8px 14px 12px}
+.nmrbcol+.nmrbcol{border-left:1px solid #E8F0FA}
+.nmrpin{margin:2px 0 0;font-family:Consolas,"Courier New",monospace;font-size:11.5px;line-height:1.75;color:#2B3A55;white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto}
+.nmrperr{margin-top:4px;padding:7px 9px;border-radius:7px;background:#FFF2F0;border:1px solid #FFD8D2;color:#C0392B;font-size:12px}
 </style>
 
 </head>
@@ -1186,21 +1186,14 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 
 <div class="toast" id="toast"></div>
 
-<!-- V3.76 保存并执行弹窗：原始入参 + 代码框 + 确认执行 → 左入参 / 右结果 -->
+<!-- V3.77 保存并执行弹窗：可编辑原始入参（结构化 JSON） -->
 <div class="modal-mask" id="mkExec" onclick="if(event.target===this)nmExecClose()">
   <div class="modal execmodal">
     <div class="mh"><span id="execTitle">保存并执行</span><span class="mclose" onclick="nmExecClose()">×</span></div>
     <div class="mb">
-      <div class="exgrid">
-        <div class="excol"><div class="exh">原始入参</div><pre class="expre" id="execIn"></pre></div>
-        <div class="excol"><div class="exh">工程规则（代码）</div><textarea class="excode" id="execCode" spellcheck="false" oninput="nmExecCodeSet()"></textarea></div>
-      </div>
-      <div class="exres" id="execRes" style="display:none">
-        <div class="exgrid">
-          <div class="excol"><div class="exh">本次输入的原始入参</div><pre class="expre" id="execResIn"></pre></div>
-          <div class="excol"><div class="exh">本次执行结果</div><div id="execResOut"></div></div>
-        </div>
-      </div>
+      <div class="exh">原始入参</div>
+      <textarea class="exin" id="execIn" spellcheck="false"></textarea>
+      <div class="exerr2" id="execErr" style="display:none"></div>
     </div>
     <div class="mf">
       <button class="btn" id="execCancel" onclick="nmExecClose()">取消</button>
@@ -1208,6 +1201,7 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
     </div>
   </div>
 </div>
+
 <div class="modal-mask" id="maskImp"><div class="modal imp-modal">
   <div class="mh">导入数据<span class="mclose" onclick="closeImp()">×</span></div>
   <div class="mb">
@@ -3656,7 +3650,7 @@ function nmRuleDefault(pid){
 }
 function nmRuleGet(pid){ if(NM.rules[pid]==null) NM.rules[pid]=nmRuleDefault(pid); return NM.rules[pid]; }
 /* 改代码：清掉上一次执行结果，状态回到「代码已改 · 待执行」 */
-function nmRuleSet(pid,v){ NM.rules[pid]=v; NM.rerr[pid]=null; delete NM.rout[pid]; }
+function nmRuleSet(pid,v){ NM.rules[pid]=v; NM.rerr[pid]=null; delete NM.rout[pid]; if(NM.rin) delete NM.rin[pid]; }
 function nmRuleReset(pid){ delete NM.rules[pid]; delete NM.rerr[pid]; delete NM.rout[pid]; renderNewModel(); toast('已恢复该小模型的默认工程规则（需重新保存并执行）'); }
 function nmMToggle(pid){
   NM.moff[pid] = !NM.moff[pid];
@@ -3677,7 +3671,7 @@ function nmRunRule(pid){
     return { error: String((e && e.message) || e) };
   }
 }
-/* ▶ 保存并执行：弹窗内看原始入参 + 改代码 + 确认执行 → 左入参 / 右结果 */
+/* ▶ 保存并执行：弹窗内编辑原始入参（JSON）→ 确认执行 → 关闭弹窗；结果回卡片两栏 */
 function nmRuleInput(pid){
   const p = nmSmall(pid) || {name:pid};
   const fields = {};
@@ -3686,46 +3680,42 @@ function nmRuleInput(pid){
 }
 function nmExecOpen(pid){
   NM.execPid = pid;
-  NM.execInput = nmRuleInput(pid);
   const p = nmSmall(pid) || {name:pid};
+  const init = (NM.rin && NM.rin[pid]) ? NM.rin[pid] : JSON.stringify(nmRuleInput(pid), null, 2);
   document.getElementById('execTitle').textContent = '保存并执行 · ' + p.name;
-  document.getElementById('execIn').textContent = JSON.stringify(NM.execInput, null, 2);
-  document.getElementById('execCode').value = nmRuleGet(pid);
-  document.getElementById('execRes').style.display = 'none';
-  document.getElementById('execCancel').textContent = '取消';
+  document.getElementById('execIn').value = init;
+  document.getElementById('execErr').style.display = 'none';
   document.getElementById('mkExec').classList.add('show');
 }
 function nmExecClose(){ document.getElementById('mkExec').classList.remove('show'); }
-function nmExecCodeSet(){
-  if(!NM.execPid) return;
-  NM.rules[NM.execPid] = document.getElementById('execCode').value;
-  NM.rerr[NM.execPid] = null; delete NM.rout[NM.execPid];
-}
 function nmExecRun(){
   const pid = NM.execPid;
   if(!pid) return;
-  const code = document.getElementById('execCode').value;
-  NM.rules[pid] = code; NM.rerr[pid] = null;
+  const raw = document.getElementById('execIn').value;
+  let input;
+  try{ input = JSON.parse(raw); }
+  catch(e){
+    const er = document.getElementById('execErr');
+    er.textContent = '原始入参不是合法 JSON：' + String((e && e.message) || e);
+    er.style.display = 'block';
+    return;
+  }
+  const code = (NM.rules[pid] != null) ? NM.rules[pid] : nmRuleDefault(pid);
   let res;
   try{
     const fn = new Function('input', code + '\n;return (typeof build==="function") ? build(input) : {findings:[],impression:[]};');
-    const r = fn(NM.execInput) || {};
+    const r = fn(input) || {};
     res = { findings: r.findings||[], impression: r.impression||[], err: null };
   }catch(e){
     res = { findings: [], impression: [], err: String((e && e.message) || e) };
   }
+  NM.rin = NM.rin || {};
+  NM.rin[pid] = raw;
   NM.rout[pid] = { findings: res.findings, impression: res.impression, err: res.err, ts: new Date().toTimeString().slice(0,8) };
   NM.rerr[pid] = res.err;
+  nmExecClose();
   renderNewModel();
-  document.getElementById('execResIn').textContent = JSON.stringify(NM.execInput, null, 2);
-  document.getElementById('execResOut').innerHTML = res.err
-    ? '<div class="exerr">⚠ ' + nmEsc(res.err) + '</div>'
-    : '<div class="exsec">影像所见</div>'
-      + (res.findings.length ? res.findings.map(x=>'<div class="exline">' + nmEsc(x) + '</div>').join('') : '<div class="exline mut">（无片段）</div>')
-      + '<div class="exsec">诊断意见</div>'
-      + (res.impression.length ? res.impression.map(x=>'<div class="exline">' + nmEsc(x) + '</div>').join('') : '<div class="exline mut">（无片段）</div>');
-  document.getElementById('execRes').style.display = 'block';
-  document.getElementById('execCancel').textContent = '关闭';
+  toast(res.err ? ('执行失败：' + res.err) : ('已执行「' + ((nmSmall(pid)||{}).name||pid) + '」'));
 }
 function nmRuleCheck(pid){
   const r = nmRunRule(pid);
@@ -4218,13 +4208,23 @@ function nmStepBody(){
     const cards = gs.map((g,i)=>{
       const rr = NM.rerr[g.pid] || null;
       const out = NM.rout[g.pid] || null;
-      const resBlock = (out && !out.err)
+      const inRaw = (NM.rin && NM.rin[g.pid]) ? NM.rin[g.pid] : '';
+      const resBlock = out
         ? `<div class="nmrunbox"><div class="nmrunbox-h">本次执行结果</div>
-             <div class="nmrunbox-b">
-               <div class="nmrp-sec">影像所见</div>
-               ${(out.findings||[]).map(x=>`<div class="nmrp-l">${nmEsc(x)}</div>`).join('') || '<div class="nmrp-l mut">（无片段）</div>'}
-               <div class="nmrp-sec">诊断意见</div>
-               ${(out.impression||[]).map(x=>`<div class="nmrp-l">${nmEsc(x)}</div>`).join('') || '<div class="nmrp-l mut">（无片段）</div>'}
+             <div class="nmrunbox-b nmrb2">
+               <div class="nmrbcol">
+                 <div class="nmrp-sec">原始入参</div>
+                 <pre class="nmrpin">${nmEsc(inRaw)}</pre>
+               </div>
+               <div class="nmrbcol">
+                 <div class="nmrp-sec">本次执行结果</div>
+                 ${out.err
+                   ? `<div class="nmrperr">⚠ ${nmEsc(out.err)}</div>`
+                   : `<div class="nmrp-sec">影像所见</div>
+                      ${(out.findings||[]).map(x=>`<div class="nmrp-l" style="padding-left:0">${nmEsc(x)}</div>`).join('') || '<div class="nmrp-l mut" style="padding-left:0">（无片段）</div>'}
+                      <div class="nmrp-sec">诊断意见</div>
+                      ${(out.impression||[]).map(x=>`<div class="nmrp-l" style="padding-left:0">${nmEsc(x)}</div>`).join('') || '<div class="nmrp-l mut" style="padding-left:0">（无片段）</div>'}`}
+               </div>
              </div></div>`
         : '';
       return `<div class="card nmrc">
