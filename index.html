@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.78（2026-12-21）：测试输出「拼接输出对照」新增每个小模型的原始入参 + 执行结果（左右两栏）；删除句子计数提示（N 句） -->
 <!-- 原型版本 V3.77（2026-12-21）：保存并执行弹窗改为「可编辑原始入参（结构化 JSON）」，删除工程规则代码区；确认后关闭弹窗；卡片「本次执行结果」改两栏（左原始入参 / 右执行结果） -->
 <!-- 原型版本 V3.76（2026-12-21）：④ 模型整合删除「全部执行」；小模型「保存并执行」改为弹窗（原始入参 + 代码框 + 确认执行 → 左入参 / 右结果）；「运行拼接」改名「流程测试」 -->
 <!-- 原型版本 V3.75（2026-12-10）：① 基本信息 —— 恢复「⟳ 重新生成」按钮（编码仍为置灰不可编辑，可在下一步自动生成之外手动换号） -->
@@ -933,6 +934,12 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 .nmrbcol+.nmrbcol{border-left:1px solid #E8F0FA}
 .nmrpin{margin:2px 0 0;font-family:Consolas,"Courier New",monospace;font-size:11.5px;line-height:1.75;color:#2B3A55;white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto}
 .nmrperr{margin-top:4px;padding:7px 9px;border-radius:7px;background:#FFF2F0;border:1px solid #FFD8D2;color:#C0392B;font-size:12px}
+
+/* ===== V3.78 拼接输出对照 · 小模型明细 ===== */
+.nmrunc-title{margin:18px 0 8px;padding-top:14px;border-top:1px solid #E8F0FA;font-size:12.5px;font-weight:700;color:#1F3C88}
+.nmrunc{border:1px solid #E4EDF9;border-radius:9px;background:#FCFDFF;overflow:hidden;margin-bottom:10px}
+.nmrunc-h{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#F3F8FE;border-bottom:1px solid #E4EDF9;font-size:12.5px;font-weight:700;color:#2E4A6B}
+.nmrbcol .nmrp-sec{padding-left:0;padding-right:0}
 </style>
 
 </head>
@@ -3976,6 +3983,31 @@ function nmReportCol(sec){
     + '</div></div>';
 }
 /* ===== V3.58 纯文本段落渲染（去占位符、去来源标注） ===== */
+/* V3.78 拼接输出对照 · 每个小模型的原始入参与执行结果 */
+function nmModelRuns(rows){
+  const gs=[], gi={};
+  rows.forEach(r=>{ if(!gi[r.pid]){ gi[r.pid]={pid:r.pid, name:r.pname}; gs.push(gi[r.pid]); } });
+  if(!gs.length) return '';
+  const blocks = gs.map((g,i)=>{
+    const out = NM.rout[g.pid] || null;
+    const inp = (NM.rin && NM.rin[g.pid]) ? NM.rin[g.pid] : '';
+    const right = out
+      ? (out.err
+          ? '<div class="nmrperr">⚠ ' + nmEsc(out.err) + '</div>'
+          : '<div class="nmrp-sec">影像所见</div>'
+            + ((out.findings||[]).map(x=>'<div class="nmrp-l" style="padding-left:0">' + nmEsc(x) + '</div>').join('') || '<div class="nmrp-l mut" style="padding-left:0">（无片段）</div>')
+            + '<div class="nmrp-sec">诊断意见</div>'
+            + ((out.impression||[]).map(x=>'<div class="nmrp-l" style="padding-left:0">' + nmEsc(x) + '</div>').join('') || '<div class="nmrp-l mut" style="padding-left:0">（无片段）</div>'))
+      : '<div class="nmrp-l mut" style="padding-left:0">（未执行）</div>';
+    return '<div class="nmrunc">'
+      + '<div class="nmrunc-h"><span class="nmrc-no">' + (i+1) + '</span>' + nmEsc(g.name) + '</div>'
+      + '<div class="nmrunbox-b nmrb2">'
+      +   '<div class="nmrbcol"><div class="nmrp-sec">原始入参</div><pre class="nmrpin">' + (inp ? nmEsc(inp) : '<span class="mut">（未执行）</span>') + '</pre></div>'
+      +   '<div class="nmrbcol"><div class="nmrp-sec">执行结果</div>' + right + '</div>'
+      + '</div></div>';
+  }).join('');
+  return '<div class="nmrunc-title">小模型原始入参与执行结果</div>' + blocks;
+}
 function nmPlainSec(findings, impression){
   function clean(arr){
     return (arr || [])
@@ -3995,7 +4027,7 @@ function nmPlainSec(findings, impression){
       return '<div class="rp-line"><span class="rp-n">' + (i+1) + '</span><span class="rp-t">' + nmEsc(t) + '</span></div>';
     }).join('');
     return '<div class="rpcol" style="margin-bottom:10px">'
-      + '<div class="rpcol-h">' + title + '<span class="mut">' + list.length + ' 句</span></div>'
+      + '<div class="rpcol-h">' + title + '</div>'
       + '<div class="rpcol-b">' + (rows || '<div class="mut" style="padding:6px 0">（无）</div>') + '</div></div>';
   }
   return blk('影像所见', findings) + blk('诊断意见', impression);
@@ -4319,7 +4351,9 @@ function nmStepBody(){
             <div class="rcolh ok">拼接后输出</div>
             ${nmPlainSec(secs.findings, secs.impression)}
           </div>
-        </div></div></div>`:''}`;
+        </div>
+        ${nmModelRuns(rows)}
+        </div></div>`:''}`;
   }
 
   /* step 5 */
