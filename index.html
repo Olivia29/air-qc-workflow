@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.104（2026-12-23）：流程测试增加「测试通过并发布」：测试通过=待发布（草稿待发布），点「测试通过并发布」才变已发布；直接返回=待发布 -->
 <!-- 原型版本 V3.103（2026-12-23）：模型列表隐藏「使用机构」列（表头 / 单元格 / 查看入口一并移除；使用情况在「开通管理」穿梭框右侧查看） -->
 <!-- 原型版本 V3.102（2026-12-23）：穿梭框右侧「使用机构（已开通）」同样支持搜索筛选 + 全部取消（按当前筛选范围） -->
 <!-- 原型版本 V3.101（2026-12-23）：穿梭框左侧「待开通机构」增加全选（含半选态，按当前搜索结果全选） -->
@@ -3223,21 +3224,33 @@ function nmPushTestLog(result){
 function nmFinishTest(byTimer){
   NM.running=false; NM.ran=true;
   const passed = nmTestPassed();
-  const rec = nmPushTestLog(passed ? '通过' : '未通过');
-  if(passed){
-    const m = nmModels()[NM.testing];
-    if(m){
-      if(m.status === '已停用') m.ver = nmNextVer(m.code||'');
-      else if(!m.ver || m.ver==='—') m.ver = nmNextVer(m.code||'');
-      m.status = '已发布';
+  nmPushTestLog(passed ? '通过' : '未通过');
+  const m = nmModels()[NM.testing];
+  if(m){
+    if(passed){
+      m.status = '待发布';
       m.at = nmNow();
       m.fields = nmRows().filter(r=>r.on).length;
-      NM.editVer = m.ver;
+    } else {
+      if(m.status === '待发布') m.status = '草稿';
     }
   }
   renderNewModel();
-  if(passed) toast('测试完成并通过 → 模型已发布（' + ((nmModels()[NM.testing]||{}).ver||'') + '）');
+  if(passed) toast('测试完成并通过 → 待发布（点「测试通过并发布」后正式发布）');
   else toast('测试完成，但未通过（输出为空或有规则异常），模型未发布');
+}
+function nmPublishModel(){
+  if(NM.testing == null) return;
+  const m = nmModels()[NM.testing]; if(!m) return;
+  if(!nmTestPassed()){ toast('当前测试未通过，不能发布'); return; }
+  m.ver = nmNextVer(m.code || '');
+  m.status = '已发布';
+  m.at = nmNow();
+  m.fields = nmRows().filter(r=>r.on).length;
+  NM.editVer = m.ver;
+  renderNewModel();
+  renderModels();
+  toast('已发布：' + m.name + ' ' + m.ver);
 }
 function nmTestLogView(i){ NM.testLogView = i; renderNewModel(); }
 function nmTestLogBack(){ NM.testLogView = null; renderNewModel(); }
@@ -3585,8 +3598,8 @@ function nmModels(){
       sel:['P01'], fields:3, status:'已发布', range:'只发布，不选机构', at:'2026-12-10 11:05',
       desc:'胸部 CT 平扫：整合胸膜增厚 / 胸腔积液描述（尚未开通机构）', logs:[L1]}));
     NM.models.push(mk({name:'胸部 AIR 增强版（体检版）', code:'MIIA-AIR-261028-004', ver:'—', air:'胸部 CT AIR', airId:'AIR01',
-      sel:['P01'], fields:3, status:'草稿', range:'', at:'2026-12-22 17:40',
-      desc:'体检场景草稿：尚未测试，不可开通机构', logs:[]}));
+      sel:['P01'], fields:3, status:'待发布', range:'', at:'2026-12-22 17:40',
+      desc:'体检场景：测试已通过待发布（点「测试通过并发布」后生效）', logs:[]}));
     NM.models.push(mk({name:'颅脑 AIR 增强版（脑出血）', code:'MIIA-AIR-261030-002', ver:'V1.1', air:'颅脑 CT AIR', airId:'AIR02',
       sel:['P03'], fields:2, status:'已发布', range:'机构：九江市第一人民医院', at:'2026-12-08 15:20',
       desc:'颅脑 CT 平扫：以颅脑 AIR 为基底，整合脑出血检出结果', logs:[L3]}));
@@ -3732,6 +3745,7 @@ function nmPubOrgOpen(idx, view){
   NM.pubOrgView = !!view;
   if(!view){
     if(m.status === '已停用'){ toast('该模型已停用，请先启用或重新测试发布后再管理开通机构'); return; }
+    if(m.status === '待发布'){ toast('该模型已通过测试但尚未发布，请先在「测试」中点击「测试通过并发布」'); return; }
     if(m.status !== '已发布'){ toast('该模型尚未发布：请先在「测试」中完成测试并通过'); return; }
   }
   NM.pubOrgIdx = idx;
@@ -3968,7 +3982,7 @@ function nmModelTbHtml(){
     const trs = g.rows.map(({m,i})=>{
       const ver = nmModelVer(m);
       const st = m.status || '草稿';
-      const stCls = st==='已发布' ? 'green' : (st==='草稿' ? 'gray' : 'orange');
+      const stCls = st==='已发布' ? 'green' : (st==='待发布' ? 'orange' : 'gray');
       const inUse = nmModelInUse(m);
       return '<tr>'
         + '<td><b>' + nmEsc(m.name) + '</b>' + ((NM.editId===i && NM.mode==='edit') ? ' <span class="tag blue">编辑中</span>' : '') + '</td>'
@@ -4835,7 +4849,7 @@ function nmStepBody(){
         + (i<arr.length-1?'<div class="conn done"></div>':'')).join('')
     }</div>`;
     return `<div class="card"><div class="ch">导入影像，测试拼接输出
-        <span class="r">${NM.running?'<button class="btn sm" onclick="nmAbortTest()">■ 终止测试</button>':''}<button class="btn sm pri" onclick="nmRun()" ${NM.running?'disabled':''}>${NM.running?'⏳ 测试中…':'▶ 流程测试'}</button></span></div>
+        <span class="r">${NM.running?'<button class="btn sm" onclick="nmAbortTest()">■ 终止测试</button>':''}${(NM.ran && !NM.running && NM.testing!=null)?'<button class="btn sm pri" onclick="nmPublishModel()">✔ 测试通过并发布</button>':''}<button class="btn sm${(NM.ran && !NM.running && NM.testing!=null)?'':' pri'}" onclick="nmRun()" ${NM.running?'disabled':''}>${NM.running?'⏳ 测试中…':'▶ 流程测试'}</button></span></div>
       <div class="srcbar">
         <span class="lb">影像来源</span>
         <button class="srcbtn" onclick="nmOpenSrc('cloud')"><span class="ic">☁</span>云导入</button>
