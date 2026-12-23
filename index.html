@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.93（2026-12-23）：修模型测试抽屉渲染成「① 模型基本信息」的缺陷（testing 分支移到 nmStepBody 最前，优先于各步骤分支） -->
 <!-- 原型版本 V3.92（2026-12-23）：模型测试改为右侧抽屉（列表页点击「测试」→ 右侧滑出抽屉，内含原来的测试页：云导入影像 → 流程测试 → 拼接输出对照） -->
 <!-- 原型版本 V3.91（2026-12-23）：模型列表重做（基础 AIR 筛选 / 按基础 AIR 分组 / 每个模型带版本号 / 已发布机构 / 操作 测试·发布·编辑·删除）；测试从创建流程抽出为独立「模型测试」页 -->
 <!-- 原型版本 V3.90（2026-12-23）：模型整合 · 「保存并执行」移到卡片标题行右侧，与每个小模型名称平级（工程规则框内不再放按钮） -->
@@ -4415,6 +4416,83 @@ function nmStepBody(){
   const sm=nmSmalls(), rows=nmRows(), on=rows.filter(r=>r.on), conf=nmConflicts();
   const st=nmEditStat();
 
+  if(NM.testing != null){
+    const secs=nmSections();
+    const srcTag = s => `<span class="tag ${s==='PACS3 导入'?'purple':(s==='云导入'?'blue':'gray')}">${s}</span>`;
+    const cases=nmCases().map(c=>{
+      const bad=nmMatch(c), ok=bad.length===0, onSel=NM.caseId===c.id;
+      const ic = c.src==='PACS3 导入' ? '🗄 ' : (c.src==='云导入' ? '☁ ' : (c.upload ? '📤 ' : ''));
+      return `<div class="caserow ${onSel?'on':''} ${ok?'':'bad'}" onclick="nmPickCase('${c.id}')">
+        <span class="idx">${onSel?'●':'○'}</span>
+        <div style="flex:1;min-width:0">
+          <b>${ic}${c.name}</b> <span class="mut">${c.pid}${c.age?(' · '+c.age+'岁 · '+c.sex):''}</span>
+          <div class="mut" style="font-size:11.5px;margin-top:2px">${c.exam} · ${c.date} · ${c.note}</div>
+        </div>
+        ${srcTag(c.src)}
+        ${ok?'<span class="tag green">满足数据需求</span>'
+            :'<span class="tag orange" title="'+bad.join('；')+'">'+bad[0]+'</span>'}
+        ${c.upload?`<button class="btn sm" onclick="event.stopPropagation();nmRmUpload('${c.id}')">移除</button>`:''}
+        ${(c.upload&&c.conf<0.7)?`<button class="btn sm pri" onclick="event.stopPropagation();nmManualFix('${c.id}','${a.need.part}','${a.need.thick.replace('≤','')}')">人工指定</button>`:''}
+      </div>`;
+    }).join('');
+    const upList = nmCases().filter(c=>c.upload);
+    const upRows = upList.map(c=>{
+      const bad=nmMatch(c), ok=bad.length===0, onSel=NM.caseId===c.id;
+      return `<div class="caserow ${onSel?'on':''} ${ok?'':'bad'}" onclick="nmPickCase('${c.id}')">
+        <span class="idx">${onSel?'●':'○'}</span>
+        <div style="flex:1;min-width:0"><b>${c.name}</b>
+          <span class="mut">${c.exam} · ${c.date} · ${c.thick||'—'}</span>
+          <div class="mut" style="font-size:11.5px;margin-top:2px">${c.note}</div></div>
+        ${ok?'<span class="tag green">满足数据需求</span>'
+            :'<span class="tag orange" title="'+bad.join('；')+'">'+bad[0]+'</span>'}
+        ${c.conf<0.7?`<button class="btn sm pri" onclick="event.stopPropagation();nmManualFix('${c.id}','${a.need.part}','${a.need.thick.replace('≤','')}')">人工指定</button>`:''}
+        <button class="btn sm" onclick="event.stopPropagation();nmRmUpload('${c.id}')">移除</button>
+      </div>`;
+    }).join('');
+    const pacsRows = nmPacsShow().map(p=>`<div class="pacrow">
+        <div style="flex:1;min-width:0">
+          <b>${p.name}</b> <span class="mut">${p.pid} · ${p.age}岁${p.sex}</span>
+          <div class="mut" style="font-size:11.5px;margin-top:2px">${p.exam} · ${p.date} · ${p.series} 序列 · ${p.thick} · ${p.size} · ${p.ae}</div>
+        </div>
+        ${NM.pacsPulling[p.id] ? '<span class="tag orange">⏳ 拉取中…</span>'
+          : (nmPacsPulled(p.id) ? '<span class="tag green">✓ 已拉取并缓存</span>'
+          : `<button class="btn sm" onclick="nmPacsPull('${p.id}')">⤓ 拉取到平台</button>`)}
+      </div>`).join('');
+    const trace = !NM.ran ? '' : `<div class="pipe">${
+      NM.sel.map(id=>({n:nmSmall(id).name,s:'done'}))
+      .concat([{n:'结果拼接',s:'done'},{n:'AIR 报告生成',s:'done'},{n:'输出报告',s:'run'}])
+      .map((x,i,arr)=>`<div class="stage ${x.s}"><div class="st-ico">${x.s==='done'?'✓':'⇄'}</div>
+          <div class="st-name">${x.n}</div><div class="st-sub">${x.s==='done'?'完成':'待确认'}</div></div>`
+        + (i<arr.length-1?'<div class="conn done"></div>':'')).join('')
+    }</div>`;
+    return `<div class="card"><div class="ch">导入影像，测试拼接输出
+        <span class="r"><button class="btn sm pri" onclick="nmRun()" ${NM.running?'disabled':''}>${NM.running?'⏳ 测试中…':'▶ 流程测试'}</button></span></div>
+      <div class="srcbar">
+        <span class="lb">影像来源</span>
+        <button class="srcbtn" onclick="nmOpenSrc('cloud')"><span class="ic">☁</span>云导入</button>
+      </div>
+      <div class="cb" style="padding:14px 18px 6px">
+        <div class="srctag">已导入影像${upList.length?`（${upList.length}）`:''}</div>
+        ${upRows || '<div class="upempty">还没有导入影像，点上方「云导入」从弹窗中选择检查。</div>'}
+      </div></div>
+      ${NM.ran?`
+      <div class="card"><div class="ch">运行轨迹（状态与异常均来自平台标准）</div><div class="cb">${trace}
+</div></div>
+      <div class="card"><div class="ch">拼接输出对照</div>
+        <div class="cb"><div class="nmcmp">
+          <div class="nmbox">
+            <div class="rcolh">AIR 原始输出</div>
+            ${nmPlainSec(nmNatural(false).findings, nmNatural(false).impression)}
+          </div>
+          <div class="nmbox">
+            <div class="rcolh ok">拼接后输出</div>
+            ${nmPlainSec(secs.findings, secs.impression)}
+          </div>
+        </div>
+        ${nmModelRuns(rows)}
+        </div></div>`:''}`;
+  }
+
   if(NM.step===0){
     return `<div class="card"><div class="ch">① 模型基本信息</div><div class="cb">
       <div class="nmgrid">
@@ -4545,82 +4623,7 @@ function nmStepBody(){
       ${cards}`;
   }
 
-  if(NM.testing != null){
-    const secs=nmSections();
-    const srcTag = s => `<span class="tag ${s==='PACS3 导入'?'purple':(s==='云导入'?'blue':'gray')}">${s}</span>`;
-    const cases=nmCases().map(c=>{
-      const bad=nmMatch(c), ok=bad.length===0, onSel=NM.caseId===c.id;
-      const ic = c.src==='PACS3 导入' ? '🗄 ' : (c.src==='云导入' ? '☁ ' : (c.upload ? '📤 ' : ''));
-      return `<div class="caserow ${onSel?'on':''} ${ok?'':'bad'}" onclick="nmPickCase('${c.id}')">
-        <span class="idx">${onSel?'●':'○'}</span>
-        <div style="flex:1;min-width:0">
-          <b>${ic}${c.name}</b> <span class="mut">${c.pid}${c.age?(' · '+c.age+'岁 · '+c.sex):''}</span>
-          <div class="mut" style="font-size:11.5px;margin-top:2px">${c.exam} · ${c.date} · ${c.note}</div>
-        </div>
-        ${srcTag(c.src)}
-        ${ok?'<span class="tag green">满足数据需求</span>'
-            :'<span class="tag orange" title="'+bad.join('；')+'">'+bad[0]+'</span>'}
-        ${c.upload?`<button class="btn sm" onclick="event.stopPropagation();nmRmUpload('${c.id}')">移除</button>`:''}
-        ${(c.upload&&c.conf<0.7)?`<button class="btn sm pri" onclick="event.stopPropagation();nmManualFix('${c.id}','${a.need.part}','${a.need.thick.replace('≤','')}')">人工指定</button>`:''}
-      </div>`;
-    }).join('');
-    const upList = nmCases().filter(c=>c.upload);
-    const upRows = upList.map(c=>{
-      const bad=nmMatch(c), ok=bad.length===0, onSel=NM.caseId===c.id;
-      return `<div class="caserow ${onSel?'on':''} ${ok?'':'bad'}" onclick="nmPickCase('${c.id}')">
-        <span class="idx">${onSel?'●':'○'}</span>
-        <div style="flex:1;min-width:0"><b>${c.name}</b>
-          <span class="mut">${c.exam} · ${c.date} · ${c.thick||'—'}</span>
-          <div class="mut" style="font-size:11.5px;margin-top:2px">${c.note}</div></div>
-        ${ok?'<span class="tag green">满足数据需求</span>'
-            :'<span class="tag orange" title="'+bad.join('；')+'">'+bad[0]+'</span>'}
-        ${c.conf<0.7?`<button class="btn sm pri" onclick="event.stopPropagation();nmManualFix('${c.id}','${a.need.part}','${a.need.thick.replace('≤','')}')">人工指定</button>`:''}
-        <button class="btn sm" onclick="event.stopPropagation();nmRmUpload('${c.id}')">移除</button>
-      </div>`;
-    }).join('');
-    const pacsRows = nmPacsShow().map(p=>`<div class="pacrow">
-        <div style="flex:1;min-width:0">
-          <b>${p.name}</b> <span class="mut">${p.pid} · ${p.age}岁${p.sex}</span>
-          <div class="mut" style="font-size:11.5px;margin-top:2px">${p.exam} · ${p.date} · ${p.series} 序列 · ${p.thick} · ${p.size} · ${p.ae}</div>
-        </div>
-        ${NM.pacsPulling[p.id] ? '<span class="tag orange">⏳ 拉取中…</span>'
-          : (nmPacsPulled(p.id) ? '<span class="tag green">✓ 已拉取并缓存</span>'
-          : `<button class="btn sm" onclick="nmPacsPull('${p.id}')">⤓ 拉取到平台</button>`)}
-      </div>`).join('');
-    const trace = !NM.ran ? '' : `<div class="pipe">${
-      NM.sel.map(id=>({n:nmSmall(id).name,s:'done'}))
-      .concat([{n:'结果拼接',s:'done'},{n:'AIR 报告生成',s:'done'},{n:'输出报告',s:'run'}])
-      .map((x,i,arr)=>`<div class="stage ${x.s}"><div class="st-ico">${x.s==='done'?'✓':'⇄'}</div>
-          <div class="st-name">${x.n}</div><div class="st-sub">${x.s==='done'?'完成':'待确认'}</div></div>`
-        + (i<arr.length-1?'<div class="conn done"></div>':'')).join('')
-    }</div>`;
-    return `<div class="card"><div class="ch">导入影像，测试拼接输出
-        <span class="r"><button class="btn sm pri" onclick="nmRun()" ${NM.running?'disabled':''}>${NM.running?'⏳ 测试中…':'▶ 流程测试'}</button></span></div>
-      <div class="srcbar">
-        <span class="lb">影像来源</span>
-        <button class="srcbtn" onclick="nmOpenSrc('cloud')"><span class="ic">☁</span>云导入</button>
-      </div>
-      <div class="cb" style="padding:14px 18px 6px">
-        <div class="srctag">已导入影像${upList.length?`（${upList.length}）`:''}</div>
-        ${upRows || '<div class="upempty">还没有导入影像，点上方「云导入」从弹窗中选择检查。</div>'}
-      </div></div>
-      ${NM.ran?`
-      <div class="card"><div class="ch">运行轨迹（状态与异常均来自平台标准）</div><div class="cb">${trace}
-</div></div>
-      <div class="card"><div class="ch">拼接输出对照</div>
-        <div class="cb"><div class="nmcmp">
-          <div class="nmbox">
-            <div class="rcolh">AIR 原始输出</div>
-            ${nmPlainSec(nmNatural(false).findings, nmNatural(false).impression)}
-          </div>
-          <div class="nmbox">
-            <div class="rcolh ok">拼接后输出</div>
-            ${nmPlainSec(secs.findings, secs.impression)}
-          </div>
-        </div>
-        ${nmModelRuns(rows)}
-        </div></div>`:''}`;
-  }
+
 
   /* step 5 */
   const secs=nmSections();
