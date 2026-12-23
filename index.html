@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.90（2026-12-23）：模型整合 · 「保存并执行」移到卡片标题行右侧，与每个小模型名称平级（工程规则框内不再放按钮） -->
 <!-- 原型版本 V3.89（2026-12-23）：模型整合（第④步）底部「下一步 →」改为「保存模型」（保存后进入测试输出） -->
 <!-- 原型版本 V3.88（2026-12-23）：去掉步骤页右上「发布模型」、基础 AIR「清除选择」、模型整合「参与整合 N / N 个」；模型整合每张小模型卡片左「原始入参」/ 右「工程规则」左右分布，保存并执行直接执行 -->
 <!-- 原型版本 V3.87（2026-12-21）：修「发布」选机构弹窗复选框无样式（弹窗在 #pg-newmodel 之外，补齐独立 .pob-row .chk 样式） -->
@@ -4414,7 +4415,8 @@ function nmStepBody(){
              </div></div>`
         : '';
       return `<div class="card nmrc">
-        <div class="ch"><span class="nmrc-no">④-${i+1}</span><span class="nmrc-nm">${g.name}</span></div>
+        <div class="ch"><span class="nmrc-no">④-${i+1}</span><span class="nmrc-nm">${g.name}</span>
+          <span class="r"><button class="btn sm pri" onclick="nmRunModel('${g.pid}')">▶ 保存并执行</button></span></div>
         <div class="cb nmrcb">
           <div class="nmrc2">
             <div class="nmcodebox" style="margin:0">
@@ -4423,10 +4425,7 @@ function nmStepBody(){
               ${inErr ? `<div class="nmcodeerr">⚠ ${nmEsc(inErr)}</div>` : ''}
             </div>
             <div class="nmcodebox" style="margin:0">
-              <div class="nmcodeh"><b>工程规则（代码输入）</b>
-                <span style="margin-left:auto;display:flex;gap:8px">
-                  <button class="btn sm pri" onclick="nmRunModel('${g.pid}')">▶ 保存并执行</button>
-                </span></div>
+              <div class="nmcodeh"><b>工程规则（代码输入）</b></div>
               <textarea class="nmcode" spellcheck="false" oninput="nmRuleSet('${g.pid}',this.value)">${nmEsc(nmRuleGet(g.pid))}</textarea>
               ${rr ? `<div class="nmcodeerr">⚠ ${nmEsc(rr)}</div>` : ''}
             </div>
