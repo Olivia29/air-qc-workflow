@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.106（2026-12-23）：终止测试也生成测试记录（结果=无结果；记录保留于测试记录列表，可查看结果页但无对照输出） -->
 <!-- 原型版本 V3.105（2026-12-23）：版本号按基础 AIR 自动生成（同 AIR 下已发布/已停用模型最大版本 +0.1，首版 V1.0），基本信息只读展示、不可手输 -->
 <!-- 原型版本 V3.104（2026-12-23）：流程测试增加「测试通过并发布」：测试通过=待发布（草稿待发布），点「测试通过并发布」才变已发布；直接返回=待发布 -->
 <!-- 原型版本 V3.103（2026-12-23）：模型列表隐藏「使用机构」列（表头 / 单元格 / 查看入口一并移除；使用情况在「开通管理」穿梭框右侧查看） -->
@@ -3190,9 +3191,10 @@ function nmRun(){
 function nmAbortTest(){
   if(NM._runTimer){ clearTimeout(NM._runTimer); NM._runTimer=null; }
   NM.running=false; NM.ran=false;
-  /* 终止测试：不产生测试结果，也不写测试记录（无结果） */
+  /* 终止测试：产生一条测试记录，结果为「无结果」（不产出拼接输出） */
+  nmPushTestLog('无结果');
   renderNewModel();
-  toast('已终止测试，本次无测试结果');
+  toast('已终止测试，已生成测试记录（无结果）');
 }
 function nmTestPassed(){
   const secs = nmSections();
@@ -3206,10 +3208,13 @@ function nmPushTestLog(result){
   if(NM.testing == null) return;
   const m = nmModels()[NM.testing]; if(!m) return;
   const c = nmCases().find(x=>x.id===NM.caseId) || {};
+  const aborted = (result === '无结果');
   let airF=[], airI=[], f=[], i=[];
-  try{ const nat=nmNatural(false); airF=(nat.findings||[]).map(x=>x.txt||''); airI=(nat.impression||[]).map(x=>x.txt||''); }catch(e){}
-  try{ const secs=nmSections(); f=(secs.findings||[]).map(x=>x.txt||''); i=(secs.impression||[]).map(x=>x.txt||''); }catch(e){}
-  const runs = (NM.sel||[]).map(id=>{
+  if(!aborted){
+    try{ const nat=nmNatural(false); airF=(nat.findings||[]).map(x=>x.txt||''); airI=(nat.impression||[]).map(x=>x.txt||''); }catch(e){}
+    try{ const secs=nmSections(); f=(secs.findings||[]).map(x=>x.txt||''); i=(secs.impression||[]).map(x=>x.txt||''); }catch(e){}
+  }
+  const runs = aborted ? [] : (NM.sel||[]).map(id=>{
     const p = nmSmall(id) || {name:id};
     return { name:p.name, input:nmInputGet(id), out:NM.rout[id]||null };
   });
@@ -3260,8 +3265,8 @@ function nmTestLogsCard(m){
   const rows = logs.map((lg,i)=>'<tr>'
     + '<td class="mut" style="font-size:12px;white-space:nowrap">' + nmEsc(lg.at) + '</td>'
     + '<td><b>' + nmEsc(lg.caseName) + '</b><div class="mut" style="font-size:11px">' + nmEsc(lg.caseInfo||'') + '</div></td>'
-    + '<td><span class="tag ' + (lg.result==='通过'?'green':'orange') + '">' + nmEsc(lg.result) + '</span></td>'
-    + '<td class="mut" style="font-size:12px">影像所见 ' + (lg.findings||[]).length + ' 句 · 诊断意见 ' + (lg.impression||[]).length + ' 句</td>'
+    + '<td><span class="tag ' + (lg.result==='通过'?'green':(lg.result==='无结果'?'gray':'orange')) + '">' + nmEsc(lg.result) + '</span></td>'
+    + '<td class="mut" style="font-size:12px">' + (lg.result==='无结果' ? '—（测试已终止）' : ('影像所见 ' + (lg.findings||[]).length + ' 句 · 诊断意见 ' + (lg.impression||[]).length + ' 句')) + '</td>'
     + '<td style="text-align:right"><button class="btn sm" onclick="nmTestLogView(' + i + ')">查看结果</button></td>'
     + '</tr>').join('');
   const body = logs.length ? ('<div class="tbl-wrap"><table class="tb"><thead><tr>'
@@ -3287,7 +3292,7 @@ function nmTestLogHtml(m, lg){
       + '<div class="nmrbcol"><div class="nmrp-sec">执行结果</div>' + out + '</div></div></div>';
   }).join('');
   return '<div class="card"><div class="ch">测试结果'
-      + '<span class="r"><span class="tag ' + (lg.result==='通过'?'green':'orange') + '">' + nmEsc(lg.result) + '</span>'
+      + '<span class="r"><span class="tag ' + (lg.result==='通过'?'green':(lg.result==='无结果'?'gray':'orange')) + '">' + nmEsc(lg.result) + '</span>'
       + '<button class="btn sm" onclick="nmTestLogBack()">← 返回测试</button></span></div>'
       + '<div class="cb" style="padding:14px 18px"><div class="lgr-met"><div><span class="lgr-k">模型</span><b>' + nmEsc(m.name||'—') + '</b>'
       + ' <span class="nmver">' + nmEsc(lg.ver||'') + '</span></div>'
@@ -3295,10 +3300,12 @@ function nmTestLogHtml(m, lg){
       + '<div><span class="lgr-k">测试影像</span>' + nmEsc(lg.caseName||'—') + ' <span class="mut">' + nmEsc(lg.caseInfo||'') + '</span></div>'
       + '<div><span class="lgr-k">测试时间</span>' + nmEsc(lg.at) + '</div>'
       + '<div><span class="lgr-k">拼入字段</span>' + (lg.fields||0) + ' 个</div></div></div></div>'
-    + '<div class="card"><div class="ch">拼接输出对照</div><div class="cb"><div class="nmcmp">'
+    + (lg.result==='无结果'
+        ? '<div class="card"><div class="cb" style="padding:18px"><div class="mut">本次测试在运行过程中被终止，未产生拼接输出与小模型执行结果。</div></div></div>'
+        : '<div class="card"><div class="ch">拼接输出对照</div><div class="cb"><div class="nmcmp">'
       + '<div class="nmbox"><div class="rcolh">AIR 原始输出</div>' + sec('影像所见', lg.airF) + sec('诊断意见', lg.airI) + '</div>'
       + '<div class="nmbox"><div class="rcolh ok">拼接后输出</div>' + sec('影像所见', lg.findings) + sec('诊断意见', lg.impression) + '</div>'
-      + '</div>' + (runs ? ('<div class="nmrunc-title">小模型入参及执行结果</div>' + runs) : '') + '</div></div></div>';
+      + '</div>' + (runs ? ('<div class="nmrunc-title">小模型入参及执行结果</div>' + runs) : '') + '</div></div></div>');
 }
 function nmDefaultSplice(){
   const a=nmAir(); if(!a) return;
