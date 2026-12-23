@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.89（2026-12-23）：模型整合（第④步）底部「下一步 →」改为「保存模型」（保存后进入测试输出） -->
 <!-- 原型版本 V3.88（2026-12-23）：去掉步骤页右上「发布模型」、基础 AIR「清除选择」、模型整合「参与整合 N / N 个」；模型整合每张小模型卡片左「原始入参」/ 右「工程规则」左右分布，保存并执行直接执行 -->
 <!-- 原型版本 V3.87（2026-12-21）：修「发布」选机构弹窗复选框无样式（弹窗在 #pg-newmodel 之外，补齐独立 .pob-row .chk 样式） -->
 <!-- 原型版本 V3.86（2026-12-21）：模型列表操作列新增「发布」→ 选择机构弹窗（已发布机构置灰不可选） -->
@@ -3012,6 +3013,13 @@ function nmGoStep(i){
   nmNextStep();
 }
 /* 下一步：先过当前步门禁 */
+function nmSaveModel(){
+  const m = nmGateMsg(NM.step);
+  if(m){ toast(m); return; }
+  NM.savedAt = new Date().toTimeString().slice(0,8);
+  toast('已保存模型配置');
+  if(NM.step < NM_STEPS.length-1){ NM.step++; renderNewModel(); }
+}
 function nmNextStep(){
   const m = nmGateMsg(NM.step);
   if(m){ toast(m); return; }
@@ -4554,7 +4562,7 @@ function renderNewModel(){
     ${nmStepBody()}
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
       ${NM.step>0?`<button class="btn" onclick="nmPrevStep()">← 上一步</button>`:''}
-      ${NM.step<NM_STEPS.length-1?`<button class="btn pri" onclick="nmNextStep()">下一步 →</button>`:''}
+      ${NM.step<NM_STEPS.length-1?`<button class="btn pri" onclick="${NM.step===3?'nmSaveModel()':'nmNextStep()'}">${NM.step===3?'保存模型':'下一步 →'}</button>`:''}
     </div>`;
   $('#nmWrap').innerHTML=h;
 }
