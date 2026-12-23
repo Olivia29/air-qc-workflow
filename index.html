@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.105（2026-12-23）：版本号按基础 AIR 自动生成（同 AIR 下已发布/已停用模型最大版本 +0.1，首版 V1.0），基本信息只读展示、不可手输 -->
 <!-- 原型版本 V3.104（2026-12-23）：流程测试增加「测试通过并发布」：测试通过=待发布（草稿待发布），点「测试通过并发布」才变已发布；直接返回=待发布 -->
 <!-- 原型版本 V3.103（2026-12-23）：模型列表隐藏「使用机构」列（表头 / 单元格 / 查看入口一并移除；使用情况在「开通管理」穿梭框右侧查看） -->
 <!-- 原型版本 V3.102（2026-12-23）：穿梭框右侧「使用机构（已开通）」同样支持搜索筛选 + 全部取消（按当前筛选范围） -->
@@ -3115,7 +3116,7 @@ function nmSaveModel(){
             m0.air=airName; m0.sel=NM.sel.length; m0.fields=rowsOn;
             if(m0.status!=='已发布') m0.status='草稿'; }
   } else {
-    NM.models.push({name:NM.name, code:NM.code, ver:'—', desc:NM.desc, cfg:cfg,
+    NM.models.push({name:NM.name, code:NM.code, ver:nmNextVerForAir(airName), desc:NM.desc, cfg:cfg,
       air:airName, sel:NM.sel.length, fields:rowsOn, range:range, status:'草稿', at:nmNow()});
     NM.mode='edit'; NM.editId=NM.models.length-1; NM.editVer='';
   }
@@ -3214,7 +3215,7 @@ function nmPushTestLog(result){
   });
   m.logs = m.logs || [];
   m.logs.unshift({
-    at: nmNow(), by: 'VV', ver: (m.ver && m.ver!=='—') ? m.ver : nmNextVer(m.code||''),
+    at: nmNow(), by: 'VV', ver: (m.ver && m.ver!=='—') ? m.ver : nmNextVerForAir(m.air||''),
     caseName: c.name || '—', caseInfo: [c.pid, c.exam, c.date].filter(Boolean).join(' · '),
     result: result, findings: f, impression: i, airF: airF, airI: airI, runs: runs,
     fields: nmRows().filter(r=>r.on).length
@@ -3243,7 +3244,7 @@ function nmPublishModel(){
   if(NM.testing == null) return;
   const m = nmModels()[NM.testing]; if(!m) return;
   if(!nmTestPassed()){ toast('当前测试未通过，不能发布'); return; }
-  m.ver = nmNextVer(m.code || '');
+  m.ver = nmNextVerForAir(m.air || '');
   m.status = '已发布';
   m.at = nmNow();
   m.fields = nmRows().filter(r=>r.on).length;
@@ -3680,7 +3681,7 @@ function nmDisableModel(idx){
 function nmEnableModel(idx){
   const m = nmModels()[idx]; if(!m) return;
   if(m.status !== '已停用') return;
-  m.ver = m.ver || nmNextVer(m.code||'');
+  m.ver = m.ver || nmNextVerForAir(m.air||'');
   m.status = '已发布'; m.at = nmNow();
   renderModels();
   toast('已重新启用：' + m.name + ' ' + (m.ver||''));
@@ -3926,7 +3927,7 @@ function nmUseOrgsClose(){ nmPubOrgClose(); }
 function nmModelVer(m){
   const v = String(m.ver || '');
   if(v && v !== '—') return v;
-  return nmNextVer(m.code || '');
+  return nmNextVerForAir(m.air || '');
 }
 function nmOrgSummary(m){
   const r = String(m.range || '');
@@ -4109,6 +4110,29 @@ function nmScopeText(){
   if(m === 'all') return '全部机构';
   if(!(NM.pubSel||[]).length) return '全部机构';
   return '机构：' + NM.pubSel.join('、');
+}
+function nmNextVerForAir(airName){
+  /* 按基础 AIR：取该 AIR 下「已发布 / 已停用」模型的最大版本 +0.1；没有则 V1.0 */
+  let mx = null;
+  (NM.models || []).forEach(m => {
+    if(!airName || m.air !== airName) return;
+    if(m.status !== '已发布' && m.status !== '已停用') return;
+    const mm = /^V(\d+)\.(\d+)$/.exec(String(m.ver || ''));
+    if(!mm) return;
+    const v = { maj: parseInt(mm[1], 10), min: parseInt(mm[2], 10) };
+    if(!mx || v.maj > mx.maj || (v.maj === mx.maj && v.min > mx.min)) mx = v;
+  });
+  if(!mx) return 'V1.0';
+  return 'V' + mx.maj + '.' + (mx.min + 1);
+}
+function nmVerShow(){
+  if(NM.mode === 'edit' && NM.editId != null){
+    const m = nmModels()[NM.editId];
+    if(m && m.ver && m.ver !== '—') return m.ver;
+  }
+  const a = nmAir();
+  if(!a) return '';
+  return nmNextVerForAir(a.name);
 }
 function nmNextVer(code){
   /* 已存在模型：在其当前版本上 +1；新模型：从 V1.0 起 */
@@ -4888,6 +4912,11 @@ function nmStepBody(){
               style="margin-top:0;background:#F2F6FC;color:#3B4E6E;font-family:ui-monospace,Consolas,monospace;letter-spacing:.3px">
             <button class="btn sm" style="white-space:nowrap" onclick="nmRegenCode()">⟳ 重新生成</button>
           </div>
+        </div>
+        <div class="pf2"><label>版本号 <span class="mreq">按基础 AIR 自动生成</span></label>
+          <input class="inp" id="nmVer" disabled placeholder="选择基础 AIR 后自动生成"
+            value="${nmEsc(nmVerShow())}"
+            style="margin-top:0;background:#F2F6FC;color:#3B4E6E;font-family:ui-monospace,Consolas,monospace;letter-spacing:.3px">
         </div>
       </div>
       <div class="pf2" style="margin-top:14px"><label>模型说明</label>
