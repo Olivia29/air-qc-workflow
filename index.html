@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.103（2026-12-23）：模型列表隐藏「使用机构」列（表头 / 单元格 / 查看入口一并移除；使用情况在「开通管理」穿梭框右侧查看） -->
 <!-- 原型版本 V3.102（2026-12-23）：穿梭框右侧「使用机构（已开通）」同样支持搜索筛选 + 全部取消（按当前筛选范围） -->
 <!-- 原型版本 V3.101（2026-12-23）：穿梭框左侧「待开通机构」增加全选（含半选态，按当前搜索结果全选） -->
 <!-- 原型版本 V3.100（2026-12-23）：机构开通/查看改为穿梭框（左 待开通机构 ｜ → ← ｜ 右 使用机构）；「查看」复用同一穿梭框（只读） -->
@@ -3962,7 +3963,7 @@ function nmModelTbHtml(){
   gs.sort((x,y)=>airIdx(x.air) - airIdx(y.air));
   const rows = gs.map(g=>{
     const cntAll = filtered.filter(x=>(x.m.air || '—') === g.air).length;
-    const head = '<tr class="modgrp"><td colspan="7"><span class="mg-air">基础 AIR：' + nmEsc(g.air) + '</span>'
+    const head = '<tr class="modgrp"><td colspan="6"><span class="mg-air">基础 AIR：' + nmEsc(g.air) + '</span>'
       + '<span class="mg-cnt">' + cntAll + ' 个模型</span></td></tr>';
     const trs = g.rows.map(({m,i})=>{
       const ver = nmModelVer(m);
@@ -3973,9 +3974,6 @@ function nmModelTbHtml(){
         + '<td><b>' + nmEsc(m.name) + '</b>' + ((NM.editId===i && NM.mode==='edit') ? ' <span class="tag blue">编辑中</span>' : '') + '</td>'
         + '<td><b class="modver">' + nmEsc(ver) + '</b></td>'
         + '<td><span class="tag ' + stCls + '">' + nmEsc(st) + '</span></td>'
-        + '<td style="white-space:nowrap"><span class="mut" style="font-size:12px" title="' + nmEsc(nmOrgTitle(m)) + '">' + nmEsc(nmOrgSummary(m)) + '</span>'
-        +   ((m.range === '全部机构' || nmModelOrgList(m).length) ? ' <button class="btn linkbtn" style="font-size:12px" onclick="nmUseOrgsOpen(' + i + ')">查看</button>' : '')
-        + '</td>'
         + '<td><div class="tb-desc" title="' + nmEsc(m.desc||'') + '">' + nmEsc(m.desc||'—') + '</div></td>'
         + '<td class="mut" style="font-size:12px">' + nmEsc(m.at||'—') + '</td>'
         + '<td style="white-space:nowrap;text-align:right">'
@@ -3990,7 +3988,7 @@ function nmModelTbHtml(){
     }).join('');
     return head + trs;
   }).join('');
-  const body = total ? rows : '<tr><td colspan="7" class="modempty">'
+  const body = total ? rows : '<tr><td colspan="6" class="modempty">'
       + (nmModels().length ? '没有符合条件的模型，试试调整筛选条件' : '还没有模型，点右上「＋ 新建模型」开始创建') + '</td></tr>';
   const pager = total > size ? (() => {
     const nums = [];
@@ -4005,7 +4003,7 @@ function nmModelTbHtml(){
   return `<div class="tbl-wrap"><table class="tb">
       <thead><tr>
         <th style="min-width:190px">模型名称</th><th style="width:86px">版本</th><th style="width:86px">状态</th>
-        <th style="width:160px">使用机构</th><th>模型说明</th><th style="width:140px">更新时间</th>
+        <th>模型说明</th><th style="width:140px">更新时间</th>
         <th style="width:210px;text-align:right">操作</th>
       </tr></thead>
       <tbody>${body}</tbody></table>
