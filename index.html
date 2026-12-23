@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.100（2026-12-23）：机构开通/查看改为穿梭框（左 待开通机构 ｜ → ← ｜ 右 使用机构）；「查看」复用同一穿梭框（只读） -->
 <!-- 原型版本 V3.99（2026-12-23）：模型列表「已发布机构」改「使用机构」，增加「查看」按钮 → 弹窗展示正在使用的机构列表 -->
 <!-- 原型版本 V3.98（2026-12-23）：停用前必须使用机构数为 0（有机构在用 → 提示先升级/更换模型）；「开通」改为开通管理（可取消已开通机构） -->
 <!-- 原型版本 V3.97（2026-12-23）：终止测试 = 无结果（不生成测试记录、不展示运行轨迹/拼接输出对照，仅提示已终止） -->
@@ -1060,6 +1061,21 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 .useo-cnt{margin-left:10px;color:#8AA0C8;font-size:12px}
 .useo-no{flex:0 0 26px;color:#A9BBD6;font-family:ui-monospace,Consolas,monospace;font-size:11.5px}
 #useOrgsList{margin-top:10px;max-height:360px}
+
+/* ===== V3.100 机构开通 · 穿梭框 ===== */
+.modal.xfer-modal{width:min(920px,96vw);max-width:96vw}
+.xfer{display:flex;gap:10px;margin-top:12px;align-items:stretch}
+.xfer-col{flex:1;min-width:0;display:flex;flex-direction:column;border:1px solid #E3ECF9;border-radius:9px;overflow:hidden;background:#F8FAFE}
+.xfer-hd{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#EEF4FD;border-bottom:1px solid #E3ECF9;font-size:12.5px;font-weight:700;color:#1F3C88}
+.xfer-cnt{margin-left:auto;font-weight:400;font-size:12px;color:#8AA0C8}
+.xfer-q{margin:8px 10px 0;width:auto;height:30px;background:#fff}
+.xfer-list{margin:8px 10px 10px;max-height:322px;overflow:auto;border-radius:8px}
+.xfer-tools{display:flex;flex-direction:column;justify-content:center;gap:10px;flex:0 0 44px}
+.xfer-btn{width:40px;height:34px;border:1px solid #D3DEFF;border-radius:8px;background:#fff;color:#1F3C88;font-size:15px;cursor:pointer}
+.xfer-btn:hover:not(:disabled){background:#EEF4FF;border-color:#7FB2F5}
+.xfer-btn:disabled{color:#C2CBD9;border-color:#E6EBF5;cursor:not-allowed;background:#F8FAFE}
+.xfer-x{flex:0 0 18px;text-align:center;color:#B3BFD2;cursor:pointer;font-size:15px;line-height:1}
+.xfer-x:hover{color:#C0392B}
 </style>
 
 </head>
@@ -1314,41 +1330,37 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 
 <!-- V3.86 模型列表 · 发布：选择机构（已发布机构不可选） -->
 <div class="modal-mask" id="mkPubOrg" onclick="if(event.target===this)nmPubOrgClose()">
-  <div class="modal pobmodal">
+  <div class="modal xfer-modal">
     <div class="mh" style="display:flex;align-items:center">
-      <span id="pubOrgTitle">发布</span>
+      <span id="pubOrgTitle">开通管理</span>
       <span onclick="nmPubOrgClose()" style="margin-left:auto;cursor:pointer;color:#8AA0C8;font-weight:400;font-size:18px;line-height:1">×</span>
     </div>
     <div class="mb">
       <div class="pob-info"><span id="pubOrgInfo"></span><span id="pubOrgDone" class="pob-done"></span></div>
-      <div class="scrow" style="margin-top:10px">
-        <input id="pubOrgQ" class="inp scq" placeholder="搜索机构名称（如：南昌市 / 人民医院 / 浮梁）" oninput="nmPubOrgSearch(this.value)" autocomplete="off">
-        <span id="pubOrgCnt" class="scnt"></span>
+      <div class="xfer">
+        <div class="xfer-col">
+          <div class="xfer-hd"><span class="xfer-h">待开通机构</span><span class="xfer-cnt" id="pubOrgCnt">0 家</span></div>
+          <input id="pubOrgQ" class="inp xfer-q" placeholder="搜索机构名称（如：南昌市 / 浮梁）" oninput="nmPubOrgSearch(this.value)" autocomplete="off">
+          <div class="sug xfer-list" id="pubOrgSug"></div>
+        </div>
+        <div class="xfer-tools" id="xferTools">
+          <button class="xfer-btn" id="xferToRight" onclick="nmPubOrgMoveRight()" title="开通选中机构">→</button>
+          <button class="xfer-btn" id="xferToLeft" onclick="nmPubOrgMoveLeft()" title="取消开通选中机构">←</button>
+        </div>
+        <div class="xfer-col">
+          <div class="xfer-hd"><span class="xfer-h">使用机构（已开通）</span><span class="xfer-cnt" id="pubOrgRightCnt">0 家</span></div>
+          <div class="sug xfer-list" id="pubOrgRight" style="margin-top:10px"></div>
+        </div>
       </div>
-      <div class="sug pob-list" id="pubOrgSug"></div>
     </div>
     <div class="mf" style="align-items:center">
-      <span id="pubOrgSelCnt" style="margin-right:auto;font-size:12px;color:#4B6285">已选 0 家</span>
+      <span id="pubOrgSelCnt" style="margin-right:auto;font-size:12px;color:#4B6285"></span>
       <button class="btn" onclick="nmPubOrgClose()">取消</button>
       <button class="btn pri" id="pubOrgOk" onclick="nmPubOrgConfirm()">保存</button>
     </div>
   </div>
 </div>
 
-<!-- V3.99 使用机构查看弹窗 -->
-<div class="modal-mask" id="mkUseOrgs" onclick="if(event.target===this)nmUseOrgsClose()">
-  <div class="modal useo-modal">
-    <div class="mh" style="display:flex;align-items:center">
-      <span id="useOrgsTitle">使用机构</span>
-      <span onclick="nmUseOrgsClose()" style="margin-left:auto;cursor:pointer;color:#8AA0C8;font-weight:400;font-size:18px;line-height:1">×</span>
-    </div>
-    <div class="mb">
-      <div class="useo-sub" id="useOrgsSub"></div>
-      <div class="sug pob-list" id="useOrgsList"></div>
-    </div>
-    <div class="mf"><button class="btn pri" onclick="nmUseOrgsClose()">关闭</button></div>
-  </div>
-</div>
 <div class="toast" id="toast"></div>
 
 <div class="modal-mask" id="maskImp"><div class="modal imp-modal">
@@ -3704,65 +3716,111 @@ function nmModelOrgList(m){
   if(r.indexOf('机构：') === 0) return r.slice(3).split('、').filter(Boolean);
   return [];
 }
-function nmPubOrgOpen(idx){
+function nmPubOrgOpen(idx, view){
   const m = nmModels()[idx];
   if(!m) return;
-  if(m.status === '已停用'){ toast('该模型已停用，请先启用或重新测试发布后再管理开通机构'); return; }
-  if(m.status !== '已发布'){ toast('该模型尚未发布：请先在「测试」中完成测试并通过'); return; }
+  NM.pubOrgView = !!view;
+  if(!view){
+    if(m.status === '已停用'){ toast('该模型已停用，请先启用或重新测试发布后再管理开通机构'); return; }
+    if(m.status !== '已发布'){ toast('该模型尚未发布：请先在「测试」中完成测试并通过'); return; }
+  }
   NM.pubOrgIdx = idx;
   NM.pubOrgQ = '';
   NM.pubOrgAll = (m.range === '全部机构');
   NM.pubOrgSel = nmModelOrgList(m).slice();
-  document.getElementById('pubOrgTitle').textContent = '开通管理 · ' + m.name;
+  NM.pubOrgLeftSel = [];
+  NM.pubOrgRightSel = [];
+  document.getElementById('pubOrgTitle').textContent = (NM.pubOrgView ? '使用机构 · ' : '开通管理 · ') + m.name;
   document.getElementById('pubOrgQ').value = '';
   document.getElementById('pubOrgInfo').innerHTML = '<b>' + nmEsc(m.code || '') + '</b>'
     + (m.ver ? ' · ' + nmEsc(m.ver) : '') + (m.air ? ' · ' + nmEsc(m.air) : '');
+  document.getElementById('xferTools').style.display = NM.pubOrgView ? 'none' : 'flex';
+  document.getElementById('pubOrgQ').style.display = NM.pubOrgView ? 'none' : '';
+  document.getElementById('pubOrgOk').style.display = NM.pubOrgView ? 'none' : '';
   document.getElementById('mkPubOrg').classList.add('show');
   nmPubOrgPaint();
 }
 function nmPubOrgPaint(){
   const m = nmModels()[NM.pubOrgIdx] || {};
-  const cur = nmModelOrgList(m);
-  const curAll = !!NM.pubOrgAll;
-  const q = String(NM.pubOrgQ || '').trim();
-  let list = NM_ORGS.filter(n => !q || n.indexOf(q) >= 0);
+  const view = !!NM.pubOrgView;
+  const all = !!NM.pubOrgAll;
   const sel = NM.pubOrgSel || [];
-  list = list.slice().sort((a, b) => ((sel.indexOf(b) >= 0) ? 1 : 0) - ((sel.indexOf(a) >= 0) ? 1 : 0));
-  const MAX = 60;
-  const rows = list.slice(0, MAX).map(n => {
-    const was = cur.indexOf(n) >= 0;
-    const on = curAll || sel.indexOf(n) >= 0;
-    let tag = '';
-    if(curAll) tag = '<span class="pob-tag done">已开通</span>';
-    else if(on && !was) tag = '<span class="pob-tag">新开通</span>';
-    else if(!on && was) tag = '<span class="pob-tag" style="color:#C0392B">将取消</span>';
-    else if(was) tag = '<span class="pob-tag done">已开通</span>';
-    return '<div class="pob-row' + (curAll ? ' dis' : '') + '"'
-      + (curAll ? '' : ' onmousedown="nmPubOrgPick(\'' + n + '\')"')
-      + '><span class="chk' + (on ? ' on' : '') + '"></span>'
-      + '<span class="pob-org">' + nmEsc(n) + '</span>' + tag + '</div>';
+  const q = String(NM.pubOrgQ || '').trim();
+  /* 左：待开通机构（不在已开通集合中） */
+  let left = all ? [] : NM_ORGS.filter(n => sel.indexOf(n) < 0);
+  if(q) left = left.filter(n => n.indexOf(q) >= 0);
+  const leftSel = NM.pubOrgLeftSel || [];
+  const lrows = left.slice(0, 90).map(n => {
+    const on = leftSel.indexOf(n) >= 0;
+    return '<div class="pob-row' + ((view || all) ? ' dis' : '') + '"'
+      + ((view || all) ? '' : ' onmousedown="nmPubOrgPickLeft(\'' + n + '\')"')
+      + '><span class="chk' + (on ? ' on' : '') + '"></span><span class="pob-org">' + nmEsc(n) + '</span></div>';
   }).join('');
-  document.getElementById('pubOrgSug').innerHTML = rows || '<div class="sug-empty">未找到匹配「' + nmEsc(q) + '」的机构</div>';
-  document.getElementById('pubOrgCnt').textContent = list.length + ' 家';
-  document.getElementById('pubOrgDone').innerHTML = curAll
-    ? '当前：全部机构 <button class="btn sm" style="margin-left:8px" onclick="nmPubOrgCancelAll()">取消全部开通</button>'
-    : ('当前使用机构 ' + cur.length + ' 家');
-  document.getElementById('pubOrgSelCnt').textContent = curAll ? '全部机构（不可逐家调整）' : ('已选 ' + sel.length + ' 家');
-  document.getElementById('pubOrgOk').disabled = curAll;
+  document.getElementById('pubOrgSug').innerHTML = lrows || '<div class="sug-empty">' + (all ? '已对全部机构开通' : '无可开通机构') + '</div>';
+  document.getElementById('pubOrgCnt').textContent = left.length + ' 家';
+  /* 右：使用机构（已开通） */
+  const rightSel = NM.pubOrgRightSel || [];
+  const rlist = all ? NM_ORGS.slice() : sel.slice();
+  const rrows = rlist.map(function(n, i){
+    const on = rightSel.indexOf(n) >= 0;
+    return '<div class="pob-row' + ((view || all) ? ' dis' : '') + '"'
+      + ((view || all) ? '' : ' onmousedown="nmPubOrgPickRight(\'' + n + '\')"')
+      + '><span class="useo-no">' + (i + 1) + '</span><span class="pob-org">' + nmEsc(n) + '</span>'
+      + '<span class="pob-tag done">使用中</span>'
+      + ((view || all) ? '' : '<span class="xfer-x" onmousedown="event.stopPropagation();nmPubOrgRemove(\'' + n + '\')" title="取消开通">×</span>')
+      + '</div>';
+  }).join('');
+  document.getElementById('pubOrgRight').innerHTML = rrows || '<div class="sug-empty">暂无使用机构</div>';
+  document.getElementById('pubOrgRightCnt').textContent = rlist.length + ' 家';
+  document.getElementById('pubOrgDone').innerHTML = all
+    ? ('当前：全部机构 ' + (view ? '' : '<button class="btn sm" style="margin-left:8px" onclick="nmPubOrgCancelAll()">取消全部开通</button>'))
+    : ('当前使用机构 ' + sel.length + ' 家');
+  document.getElementById('pubOrgSelCnt').textContent = view ? '查看模式（只读）' : ('已勾选待开通 ' + leftSel.length + ' 家');
+  const bR = document.getElementById('xferToRight'), bL = document.getElementById('xferToLeft');
+  if(bR) bR.disabled = view || all || !leftSel.length;
+  if(bL) bL.disabled = view || all || !rightSel.length;
+  document.getElementById('pubOrgOk').disabled = view;
 }
 function nmPubOrgSearch(v){ NM.pubOrgQ = v; nmPubOrgPaint(); }
-function nmPubOrgPick(n){
-  if(NM.pubOrgAll) return;
-  const sel = NM.pubOrgSel = NM.pubOrgSel || [];
-  const i = sel.indexOf(n);
-  if(i >= 0) sel.splice(i, 1); else sel.push(n);
+function nmPubOrgPickLeft(n){
+  if(NM.pubOrgView || NM.pubOrgAll) return;
+  const s = NM.pubOrgLeftSel = NM.pubOrgLeftSel || [];
+  const i = s.indexOf(n);
+  if(i >= 0) s.splice(i, 1); else s.push(n);
+  nmPubOrgPaint();
+}
+function nmPubOrgPickRight(n){
+  if(NM.pubOrgView || NM.pubOrgAll) return;
+  const s = NM.pubOrgRightSel = NM.pubOrgRightSel || [];
+  const i = s.indexOf(n);
+  if(i >= 0) s.splice(i, 1); else s.push(n);
+  nmPubOrgPaint();
+}
+function nmPubOrgMoveRight(){
+  const ls = NM.pubOrgLeftSel || [];
+  if(NM.pubOrgView || NM.pubOrgAll || !ls.length) return;
+  NM.pubOrgSel = (NM.pubOrgSel || []).concat(ls);
+  NM.pubOrgLeftSel = [];
+  nmPubOrgPaint();
+}
+function nmPubOrgMoveLeft(){
+  const rs = NM.pubOrgRightSel || [];
+  if(NM.pubOrgView || NM.pubOrgAll || !rs.length) return;
+  NM.pubOrgSel = (NM.pubOrgSel || []).filter(n => rs.indexOf(n) < 0);
+  NM.pubOrgRightSel = [];
+  nmPubOrgPaint();
+}
+function nmPubOrgRemove(n){
+  if(NM.pubOrgView || NM.pubOrgAll) return;
+  NM.pubOrgSel = (NM.pubOrgSel || []).filter(x => x !== n);
+  NM.pubOrgRightSel = (NM.pubOrgRightSel || []).filter(x => x !== n);
   nmPubOrgPaint();
 }
 function nmPubOrgCancelAll(){
   const m = nmModels()[NM.pubOrgIdx]; if(!m) return;
   m.range = '只发布，不选机构';
   (NM.published || []).forEach(p => { if(p.code === m.code && p.ver === m.ver) p.range = m.range; });
-  NM.pubOrgAll = false; NM.pubOrgSel = [];
+  NM.pubOrgAll = false; NM.pubOrgSel = []; NM.pubOrgLeftSel = []; NM.pubOrgRightSel = [];
   nmPubOrgPaint();
   renderModels();
   toast('已取消「全部机构」开通');
@@ -3770,14 +3828,14 @@ function nmPubOrgCancelAll(){
 function nmPubOrgClose(){ document.getElementById('mkPubOrg').classList.remove('show'); }
 function nmPubOrgConfirm(){
   const m = nmModels()[NM.pubOrgIdx];
-  if(!m) return;
+  if(!m || NM.pubOrgView) return;
   const sel = (NM.pubOrgSel || []).slice();
   const before = nmModelOrgList(m);
   const added = sel.filter(n => before.indexOf(n) < 0);
   const removed = before.filter(n => sel.indexOf(n) < 0);
   m.range = sel.length ? ('机构：' + sel.join('、')) : '只发布，不选机构';
   (NM.published || []).forEach(p => { if(p.code === m.code && p.ver === m.ver) p.range = m.range; });
-  NM.pubOrgSel = [];
+  NM.pubOrgSel = []; NM.pubOrgLeftSel = []; NM.pubOrgRightSel = [];
   nmPubOrgClose();
   renderModels();
   const parts = [];
@@ -3794,20 +3852,10 @@ function nmModelsPage(n){ NM.modPage = n; const h=document.getElementById('modTb
 /* ===== V3.99 使用机构：查看正在使用的机构列表 ===== */
 function nmUseOrgsOpen(idx){
   const m = nmModels()[idx]; if(!m) return;
-  const all = (m.range === '全部机构');
-  const orgs = all ? NM_ORGS.slice() : nmModelOrgList(m);
-  if(!orgs.length){ toast('该模型暂无使用机构'); return; }
-  document.getElementById('useOrgsTitle').textContent = '使用机构 · ' + m.name;
-  document.getElementById('useOrgsSub').innerHTML = '<b>' + nmEsc(m.code || '') + '</b>'
-    + (m.ver ? ' · ' + nmEsc(m.ver) : '') + (m.air ? ' · ' + nmEsc(m.air) : '')
-    + '<span class="useo-cnt">' + (all ? '全部机构（' + NM_ORGS.length + ' 家）' : ('共 ' + orgs.length + ' 家')) + '</span>';
-  document.getElementById('useOrgsList').innerHTML = orgs.map(function(n, i){
-    return '<div class="pob-row" style="cursor:default"><span class="useo-no">' + (i+1) + '</span>'
-      + '<span class="pob-org">' + nmEsc(n) + '</span><span class="pob-tag done">使用中</span></div>';
-  }).join('');
-  document.getElementById('mkUseOrgs').classList.add('show');
+  if(!(m.range === '全部机构' || nmModelOrgList(m).length)){ toast('该模型暂无使用机构'); return; }
+  nmPubOrgOpen(idx, true);   /* 复用同一穿梭框（只读：右侧=使用机构） */
 }
-function nmUseOrgsClose(){ document.getElementById('mkUseOrgs').classList.remove('show'); }
+function nmUseOrgsClose(){ nmPubOrgClose(); }
 function nmModelVer(m){
   const v = String(m.ver || '');
   if(v && v !== '—') return v;
