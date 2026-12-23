@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.102（2026-12-23）：穿梭框右侧「使用机构（已开通）」同样支持搜索筛选 + 全部取消（按当前筛选范围） -->
 <!-- 原型版本 V3.101（2026-12-23）：穿梭框左侧「待开通机构」增加全选（含半选态，按当前搜索结果全选） -->
 <!-- 原型版本 V3.100（2026-12-23）：机构开通/查看改为穿梭框（左 待开通机构 ｜ → ← ｜ 右 使用机构）；「查看」复用同一穿梭框（只读） -->
 <!-- 原型版本 V3.99（2026-12-23）：模型列表「已发布机构」改「使用机构」，增加「查看」按钮 → 弹窗展示正在使用的机构列表 -->
@@ -1080,6 +1081,8 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 .pob-row .chk.half{background:#0B63CE;border-color:#0B63CE}
 .pob-row .chk.half:after{content:'';position:absolute;left:3px;top:7px;width:8px;height:2px;background:#fff;border:0;transform:none}
 .xfer-all{background:#F8FBFF;font-weight:600}
+.xfer-link{margin-left:10px;font-weight:400;font-size:12px;color:#C0392B;cursor:pointer}
+.xfer-link:hover{text-decoration:underline}
 </style>
 
 </head>
@@ -1352,8 +1355,10 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
           <button class="xfer-btn" id="xferToLeft" onclick="nmPubOrgMoveLeft()" title="取消开通选中机构">←</button>
         </div>
         <div class="xfer-col">
-          <div class="xfer-hd"><span class="xfer-h">使用机构（已开通）</span><span class="xfer-cnt" id="pubOrgRightCnt">0 家</span></div>
-          <div class="sug xfer-list" id="pubOrgRight" style="margin-top:10px"></div>
+          <div class="xfer-hd"><span class="xfer-h">使用机构（已开通）</span><span class="xfer-cnt" id="pubOrgRightCnt">0 家</span>
+            <span class="xfer-link" id="pubOrgCancelAllBtn" onclick="nmPubOrgCancelAllRight()">全部取消</span></div>
+          <input id="pubOrgRQ" class="inp xfer-q" placeholder="搜索已开通机构" oninput="nmPubOrgSearchR(this.value)" autocomplete="off">
+          <div class="sug xfer-list" id="pubOrgRight"></div>
         </div>
       </div>
     </div>
@@ -3738,8 +3743,12 @@ function nmPubOrgOpen(idx, view){
   document.getElementById('pubOrgQ').value = '';
   document.getElementById('pubOrgInfo').innerHTML = '<b>' + nmEsc(m.code || '') + '</b>'
     + (m.ver ? ' · ' + nmEsc(m.ver) : '') + (m.air ? ' · ' + nmEsc(m.air) : '');
+  NM.pubOrgRQ = '';
+  document.getElementById('pubOrgRQ').value = '';
   document.getElementById('xferTools').style.display = NM.pubOrgView ? 'none' : 'flex';
   document.getElementById('pubOrgQ').style.display = NM.pubOrgView ? 'none' : '';
+  document.getElementById('pubOrgRQ').style.display = NM.pubOrgView ? 'none' : '';
+  document.getElementById('pubOrgCancelAllBtn').style.display = NM.pubOrgView ? 'none' : '';
   document.getElementById('pubOrgOk').style.display = NM.pubOrgView ? 'none' : '';
   document.getElementById('mkPubOrg').classList.add('show');
   nmPubOrgPaint();
@@ -3771,7 +3780,9 @@ function nmPubOrgPaint(){
   document.getElementById('pubOrgCnt').textContent = left.length + ' 家';
   /* 右：使用机构（已开通） */
   const rightSel = NM.pubOrgRightSel || [];
-  const rlist = all ? NM_ORGS.slice() : sel.slice();
+  const rq = String(NM.pubOrgRQ || '').trim();
+  let rlist = all ? NM_ORGS.slice() : sel.slice();
+  if(rq) rlist = rlist.filter(n => n.indexOf(rq) >= 0);
   const rrows = rlist.map(function(n, i){
     const on = rightSel.indexOf(n) >= 0;
     return '<div class="pob-row' + ((view || all) ? ' dis' : '') + '"'
@@ -3783,6 +3794,12 @@ function nmPubOrgPaint(){
   }).join('');
   document.getElementById('pubOrgRight').innerHTML = rrows || '<div class="sug-empty">暂无使用机构</div>';
   document.getElementById('pubOrgRightCnt').textContent = rlist.length + ' 家';
+  const caBtn = document.getElementById('pubOrgCancelAllBtn');
+  if(caBtn){
+    const hasTarget = !view && !all && rlist.length > 0;
+    caBtn.style.display = hasTarget ? '' : 'none';
+    caBtn.textContent = rq ? ('全部取消（' + rlist.length + '）') : '全部取消';
+  }
   document.getElementById('pubOrgDone').innerHTML = all
     ? ('当前：全部机构 ' + (view ? '' : '<button class="btn sm" style="margin-left:8px" onclick="nmPubOrgCancelAll()">取消全部开通</button>'))
     : ('当前使用机构 ' + sel.length + ' 家');
@@ -3809,6 +3826,19 @@ function nmPubOrgPickLeft(n){
   const s = NM.pubOrgLeftSel = NM.pubOrgLeftSel || [];
   const i = s.indexOf(n);
   if(i >= 0) s.splice(i, 1); else s.push(n);
+  nmPubOrgPaint();
+}
+function nmPubOrgSearchR(v){ NM.pubOrgRQ = v; nmPubOrgPaint(); }
+function nmPubOrgCancelAllRight(){
+  if(NM.pubOrgView || NM.pubOrgAll) return;
+  const rq = String(NM.pubOrgRQ || '').trim();
+  const sel = NM.pubOrgSel || [];
+  const target = rq ? sel.filter(n => n.indexOf(rq) >= 0) : sel.slice();
+  if(!target.length) return;
+  NM.pubOrgSel = sel.filter(n => target.indexOf(n) < 0);
+  NM.pubOrgRightSel = [];
+  NM.pubOrgRQ = '';
+  const rqEl = document.getElementById('pubOrgRQ'); if(rqEl) rqEl.value = '';
   nmPubOrgPaint();
 }
 function nmPubOrgPickRight(n){
