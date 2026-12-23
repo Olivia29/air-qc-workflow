@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.107（2026-12-23）：删除门禁 —— 模型仍有使用机构时不可删除，弹窗列出使用机构并引导去「开通管理」停用；使用机构数为 0 才可删除（全部机构开通视为 140 家在用） -->
 <!-- 原型版本 V3.106（2026-12-23）：终止测试也生成测试记录（结果=无结果；记录保留于测试记录列表，可查看结果页但无对照输出） -->
 <!-- 原型版本 V3.105（2026-12-23）：版本号按基础 AIR 自动生成（同 AIR 下已发布/已停用模型最大版本 +0.1，首版 V1.0），基本信息只读展示、不可手输 -->
 <!-- 原型版本 V3.104（2026-12-23）：流程测试增加「测试通过并发布」：测试通过=待发布（草稿待发布），点「测试通过并发布」才变已发布；直接返回=待发布 -->
@@ -1339,6 +1340,24 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 </div>
 
 
+<!-- V3.107 删除门禁：使用机构数为 0 才可删除 -->
+<div class="modal-mask" id="mkDelBlock" onclick="if(event.target===this)nmDelBlockClose()">
+  <div class="modal" style="width:540px;max-width:92vw">
+    <div class="mh" style="display:flex;align-items:center">
+      <span>无法删除模型</span>
+      <span onclick="nmDelBlockClose()" style="margin-left:auto;cursor:pointer;color:#8AA0C8;font-weight:400;font-size:18px;line-height:1">×</span>
+    </div>
+    <div class="mb">
+      <div id="delBlockTxt" style="line-height:1.9;font-size:13.5px"></div>
+      <div style="margin:10px 0 4px;font-size:12.5px;color:#6B7890">使用机构（需先停用）</div>
+      <div id="delBlockList" style="max-height:216px;overflow:auto;border:1px solid #E6EBF5;border-radius:6px;padding:4px 10px;background:#FAFBFE;font-size:13px"></div>
+    </div>
+    <div class="mf">
+      <button class="btn" onclick="nmDelBlockClose()">关闭</button>
+      <button class="btn pri" onclick="nmDelBlockGo()">去停用机构</button>
+    </div>
+  </div>
+</div>
 <!-- V3.86 模型列表 · 发布：选择机构（已发布机构不可选） -->
 <div class="modal-mask" id="mkPubOrg" onclick="if(event.target===this)nmPubOrgClose()">
   <div class="modal xfer-modal">
@@ -3730,8 +3749,39 @@ function nmCopyModel(i){
   goView('newmodel');
   toast('已复制为新建模型（编码将在下一步生成）');
 }
+/* ===== V3.107 删除门禁：使用机构数为 0 才可删除 ===== */
+function nmDelBlockState(m){
+  const orgs = nmModelOrgList(m);
+  const all = !!(m && m.range === '全部机构');
+  if(all) return { all:true, orgs: NM_ORGS.slice(), n: NM_ORGS.length };
+  return { all:false, orgs: orgs, n: orgs.length };
+}
+function nmDelBlockOpen(i){
+  const m = nmModels()[i]; if(!m) return;
+  const st = nmDelBlockState(m);
+  NM.delBlockIdx = i;
+  document.getElementById('delBlockTxt').innerHTML =
+    '模型「<b>' + nmEsc(m.name) + '</b>」当前仍有 <b style="color:#D9480F">' + st.n + '</b> 家机构在使用'
+    + (st.all ? '（已对「全部机构」开通）' : '')
+    + '，使用机构数不为 0，不能删除。'
+    + '<div style="color:#6B7890;font-size:12.5px;margin-top:6px">删除前需先对使用机构进行停用：在「开通管理」中取消全部使用机构，待使用机构数为 0 后再删除。</div>';
+  document.getElementById('delBlockList').innerHTML = st.orgs.slice(0, 200).map(function(n, k){
+    return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed #EDF1F8">'
+      + '<span>' + (k + 1) + '. ' + nmEsc(n) + '</span>'
+      + '<span style="color:#8A93A5;font-size:12px">使用中</span></div>';
+  }).join('') + (st.n > 200 ? '<div style="color:#8A93A5;font-size:12px;padding:4px 0">… 共 ' + st.n + ' 家</div>' : '');
+  document.getElementById('mkDelBlock').classList.add('show');
+}
+function nmDelBlockClose(){ document.getElementById('mkDelBlock').classList.remove('show'); }
+function nmDelBlockGo(){
+  const i = NM.delBlockIdx;
+  nmDelBlockClose();
+  if(i != null) nmPubOrgOpen(i, false);
+}
 function nmDelModel(i){
   const m = nmModels()[i]; if(!m) return;
+  const st = nmDelBlockState(m);
+  if(st.n > 0){ nmDelBlockOpen(i); return; }
   if(!confirm('删除模型「' + m.name + ' ' + (m.ver||'') + '」？删除后不可恢复。')) return;
   NM.models.splice(i, 1);
   if(NM.editId === i){ NM.mode = 'new'; NM.editId = null; NM.editVer = ''; }
