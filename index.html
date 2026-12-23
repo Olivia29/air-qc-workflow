@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.92（2026-12-23）：模型测试改为右侧抽屉（列表页点击「测试」→ 右侧滑出抽屉，内含原来的测试页：云导入影像 → 流程测试 → 拼接输出对照） -->
 <!-- 原型版本 V3.91（2026-12-23）：模型列表重做（基础 AIR 筛选 / 按基础 AIR 分组 / 每个模型带版本号 / 已发布机构 / 操作 测试·发布·编辑·删除）；测试从创建流程抽出为独立「模型测试」页 -->
 <!-- 原型版本 V3.90（2026-12-23）：模型整合 · 「保存并执行」移到卡片标题行右侧，与每个小模型名称平级（工程规则框内不再放按钮） -->
 <!-- 原型版本 V3.89（2026-12-23）：模型整合（第④步）底部「下一步 →」改为「保存模型」（保存后进入测试输出） -->
@@ -1023,6 +1024,22 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 .mg-cnt{margin-left:10px;font-size:12px;color:#8AA0C8}
 .modver{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#1F3C88}
 .nmver{margin-left:8px;font-size:12px;font-weight:400;color:#8AA0C8;font-family:ui-monospace,Consolas,monospace}
+
+/* ===== V3.92 模型测试 · 右侧抽屉 ===== */
+#pg-newmodel.as-drawer{display:block;position:fixed;inset:0;z-index:97;padding:0;background:transparent;pointer-events:none;overflow:visible}
+#pg-newmodel.as-drawer #nmWrap{pointer-events:none}
+.tdrw-mask{position:fixed;inset:0;background:rgba(16,27,49,.45);pointer-events:auto;display:flex;justify-content:flex-end}
+.tdrw{width:min(1080px,92vw);height:100%;background:#F4F7FC;box-shadow:-14px 0 40px rgba(0,0,0,.18);display:flex;flex-direction:column;pointer-events:auto;animation:tdrwIn .18s ease-out}
+@keyframes tdrwIn{from{transform:translateX(48px);opacity:.5}to{transform:none;opacity:1}}
+.tdrw-hd{display:flex;align-items:center;gap:8px;padding:14px 20px;background:#fff;border-bottom:1px solid #EBF1FA;flex:0 0 auto}
+.tdrw-ico{font-size:16px}
+.tdrw-t{font-size:15px;font-weight:700;color:#16294D}
+.tdrw-x{margin-left:auto;cursor:pointer;color:#8AA0C8;font-size:22px;line-height:1;padding:0 4px}
+.tdrw-x:hover{color:#1F3C88}
+.tdrw-sub{padding:9px 20px;background:#F8FAFE;border-bottom:1px solid #EBF1FA;font-size:12px;color:#8AA0C8;flex:0 0 auto}
+.tdrw-bd{flex:1;min-height:0;overflow:auto;padding:14px 18px 28px}
+.tdrw-bd .card{margin-bottom:14px}
+.tdrw-bd .card:last-child{margin-bottom:0}
 </style>
 
 </head>
@@ -1521,6 +1538,8 @@ function crumbOf(v){
 /* ================== 页面路由 ================== */
 function goView(v){
   $$('.page').forEach(p=>p.classList.remove('on'));
+  const pnOld = document.getElementById('pg-newmodel'); if(pnOld) pnOld.classList.remove('as-drawer');
+  NM.testing = null;
   const pg=$('#pg-'+v); if(pg) pg.classList.add('on');
   /* 目标页在某分组下 → 自动展开该分组 */
   const grp=MENU.find(m=>m.sub&&m.sub.some(s=>s.v===v));
@@ -3411,12 +3430,13 @@ function nmTestOpen(idx){
   NM.name = m.name; NM.code = m.code;
   nmLoadCfg(m.cfg);
   NM.testing = idx;
-  goView('newmodel');
-  toast('模型测试：' + m.name);
+  renderNewModel();
 }
 function nmTestClose(){
   NM.testing = null;
-  goView('models');
+  const pn = document.getElementById('pg-newmodel');
+  if(pn) pn.classList.remove('on','as-drawer');
+  const w = document.getElementById('nmWrap'); if(w) w.innerHTML = '';
   renderModels();
 }
 function nmEditModel(i){
@@ -4636,11 +4656,20 @@ function renderNewModel(){
   if(NM.testing != null){
     const tm = nmModels()[NM.testing] || {};
     try{ nmSyncSections(); }catch(e){}
-    $('#nmWrap').innerHTML = `<div class="ph"><h2>🧪 模型测试 · ${nmEsc(tm.name||'')}${(tm.ver && tm.ver!=='—') ? '<span class="nmver">'+nmEsc(tm.ver)+'</span>' : ''}</h2>
-      <div class="r"><button class="btn sm" onclick="nmTestClose()">← 返回模型列表</button></div></div>
-      <div class="card" style="margin-bottom:14px"><div class="cb" style="padding:11px 18px">
-        <span class="mut" style="font-size:12.5px">基础 AIR：${nmEsc(tm.air||'—')}　｜　模型编码：${nmEsc(tm.code||'—')}　｜　已发布机构：${nmEsc(nmOrgSummary(tm))}</span>
-      </div></div>` + nmStepBody();
+    const pn = document.getElementById('pg-newmodel');
+    if(pn) pn.classList.add('on','as-drawer');
+    $('#nmWrap').innerHTML = `<div class="tdrw-mask" onclick="if(event.target===this)nmTestClose()">
+      <div class="tdrw">
+        <div class="tdrw-hd">
+          <span class="tdrw-ico">🧪</span>
+          <span class="tdrw-t">模型测试 · ${nmEsc(tm.name||'')}</span>
+          ${(tm.ver && tm.ver!=='—') ? '<span class="nmver">'+nmEsc(tm.ver)+'</span>' : ''}
+          <span class="tdrw-x" onclick="nmTestClose()" title="关闭">×</span>
+        </div>
+        <div class="tdrw-sub">基础 AIR：${nmEsc(tm.air||'—')}　｜　模型编码：${nmEsc(tm.code||'—')}　｜　已发布机构：${nmEsc(nmOrgSummary(tm))}</div>
+        <div class="tdrw-bd">${nmStepBody()}</div>
+      </div>
+    </div>`;
     return;
   }
   const a=nmAir(), rows=nmRows(), on=rows.filter(r=>r.on), conf=nmConflicts(), st=nmEditStat();
