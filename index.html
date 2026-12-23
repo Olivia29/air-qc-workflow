@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.99（2026-12-23）：模型列表「已发布机构」改「使用机构」，增加「查看」按钮 → 弹窗展示正在使用的机构列表 -->
 <!-- 原型版本 V3.98（2026-12-23）：停用前必须使用机构数为 0（有机构在用 → 提示先升级/更换模型）；「开通」改为开通管理（可取消已开通机构） -->
 <!-- 原型版本 V3.97（2026-12-23）：终止测试 = 无结果（不生成测试记录、不展示运行轨迹/拼接输出对照，仅提示已终止） -->
 <!-- 原型版本 V3.96（2026-12-23）：模型列表补 10 条演示数据；开通仅对已发布可用；已有机构在用的模型不可测试/编辑，需先停用（停用后可编辑/重测，通过后升版发布） -->
@@ -1052,6 +1053,13 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 .lgr-k{display:inline-block;min-width:76px;color:#8AA0C8;font-size:12px}
 .btn.linkbtn.dis{color:#BFC9D9 !important;border-color:transparent !important}
 .btn.linkbtn.dis:hover{color:#BFC9D9 !important;background:transparent !important}
+
+/* ===== V3.99 使用机构弹窗 ===== */
+.modal.useo-modal{width:min(560px,94vw)}
+.useo-sub{font-size:12.5px;color:#2E4A6B}
+.useo-cnt{margin-left:10px;color:#8AA0C8;font-size:12px}
+.useo-no{flex:0 0 26px;color:#A9BBD6;font-family:ui-monospace,Consolas,monospace;font-size:11.5px}
+#useOrgsList{margin-top:10px;max-height:360px}
 </style>
 
 </head>
@@ -1324,6 +1332,21 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
       <button class="btn" onclick="nmPubOrgClose()">取消</button>
       <button class="btn pri" id="pubOrgOk" onclick="nmPubOrgConfirm()">保存</button>
     </div>
+  </div>
+</div>
+
+<!-- V3.99 使用机构查看弹窗 -->
+<div class="modal-mask" id="mkUseOrgs" onclick="if(event.target===this)nmUseOrgsClose()">
+  <div class="modal useo-modal">
+    <div class="mh" style="display:flex;align-items:center">
+      <span id="useOrgsTitle">使用机构</span>
+      <span onclick="nmUseOrgsClose()" style="margin-left:auto;cursor:pointer;color:#8AA0C8;font-weight:400;font-size:18px;line-height:1">×</span>
+    </div>
+    <div class="mb">
+      <div class="useo-sub" id="useOrgsSub"></div>
+      <div class="sug pob-list" id="useOrgsList"></div>
+    </div>
+    <div class="mf"><button class="btn pri" onclick="nmUseOrgsClose()">关闭</button></div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -3767,6 +3790,24 @@ function renderModels(){
   if(host) host.innerHTML = nmModelListCard();
 }
 function nmModelsPage(n){ NM.modPage = n; const h=document.getElementById('modTbHost'); if(h){ h.innerHTML = nmModelTbHtml(); } else { renderModels(); } }
+
+/* ===== V3.99 使用机构：查看正在使用的机构列表 ===== */
+function nmUseOrgsOpen(idx){
+  const m = nmModels()[idx]; if(!m) return;
+  const all = (m.range === '全部机构');
+  const orgs = all ? NM_ORGS.slice() : nmModelOrgList(m);
+  if(!orgs.length){ toast('该模型暂无使用机构'); return; }
+  document.getElementById('useOrgsTitle').textContent = '使用机构 · ' + m.name;
+  document.getElementById('useOrgsSub').innerHTML = '<b>' + nmEsc(m.code || '') + '</b>'
+    + (m.ver ? ' · ' + nmEsc(m.ver) : '') + (m.air ? ' · ' + nmEsc(m.air) : '')
+    + '<span class="useo-cnt">' + (all ? '全部机构（' + NM_ORGS.length + ' 家）' : ('共 ' + orgs.length + ' 家')) + '</span>';
+  document.getElementById('useOrgsList').innerHTML = orgs.map(function(n, i){
+    return '<div class="pob-row" style="cursor:default"><span class="useo-no">' + (i+1) + '</span>'
+      + '<span class="pob-org">' + nmEsc(n) + '</span><span class="pob-tag done">使用中</span></div>';
+  }).join('');
+  document.getElementById('mkUseOrgs').classList.add('show');
+}
+function nmUseOrgsClose(){ document.getElementById('mkUseOrgs').classList.remove('show'); }
 function nmModelVer(m){
   const v = String(m.ver || '');
   if(v && v !== '—') return v;
@@ -3832,7 +3873,9 @@ function nmModelTbHtml(){
         + '<td><b>' + nmEsc(m.name) + '</b>' + ((NM.editId===i && NM.mode==='edit') ? ' <span class="tag blue">编辑中</span>' : '') + '</td>'
         + '<td><b class="modver">' + nmEsc(ver) + '</b></td>'
         + '<td><span class="tag ' + stCls + '">' + nmEsc(st) + '</span></td>'
-        + '<td><span class="mut" style="font-size:12px" title="' + nmEsc(nmOrgTitle(m)) + '">' + nmEsc(nmOrgSummary(m)) + '</span></td>'
+        + '<td style="white-space:nowrap"><span class="mut" style="font-size:12px" title="' + nmEsc(nmOrgTitle(m)) + '">' + nmEsc(nmOrgSummary(m)) + '</span>'
+        +   ((m.range === '全部机构' || nmModelOrgList(m).length) ? ' <button class="btn linkbtn" style="font-size:12px" onclick="nmUseOrgsOpen(' + i + ')">查看</button>' : '')
+        + '</td>'
         + '<td><div class="tb-desc" title="' + nmEsc(m.desc||'') + '">' + nmEsc(m.desc||'—') + '</div></td>'
         + '<td class="mut" style="font-size:12px">' + nmEsc(m.at||'—') + '</td>'
         + '<td style="white-space:nowrap;text-align:right">'
@@ -3862,7 +3905,7 @@ function nmModelTbHtml(){
   return `<div class="tbl-wrap"><table class="tb">
       <thead><tr>
         <th style="min-width:190px">模型名称</th><th style="width:86px">版本</th><th style="width:86px">状态</th>
-        <th style="width:120px">已发布机构</th><th>模型说明</th><th style="width:140px">更新时间</th>
+        <th style="width:160px">使用机构</th><th>模型说明</th><th style="width:140px">更新时间</th>
         <th style="width:210px;text-align:right">操作</th>
       </tr></thead>
       <tbody>${body}</tbody></table>
