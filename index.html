@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.101（2026-12-23）：穿梭框左侧「待开通机构」增加全选（含半选态，按当前搜索结果全选） -->
 <!-- 原型版本 V3.100（2026-12-23）：机构开通/查看改为穿梭框（左 待开通机构 ｜ → ← ｜ 右 使用机构）；「查看」复用同一穿梭框（只读） -->
 <!-- 原型版本 V3.99（2026-12-23）：模型列表「已发布机构」改「使用机构」，增加「查看」按钮 → 弹窗展示正在使用的机构列表 -->
 <!-- 原型版本 V3.98（2026-12-23）：停用前必须使用机构数为 0（有机构在用 → 提示先升级/更换模型）；「开通」改为开通管理（可取消已开通机构） -->
@@ -1076,6 +1077,9 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 .xfer-btn:disabled{color:#C2CBD9;border-color:#E6EBF5;cursor:not-allowed;background:#F8FAFE}
 .xfer-x{flex:0 0 18px;text-align:center;color:#B3BFD2;cursor:pointer;font-size:15px;line-height:1}
 .xfer-x:hover{color:#C0392B}
+.pob-row .chk.half{background:#0B63CE;border-color:#0B63CE}
+.pob-row .chk.half:after{content:'';position:absolute;left:3px;top:7px;width:8px;height:2px;background:#fff;border:0;transform:none}
+.xfer-all{background:#F8FBFF;font-weight:600}
 </style>
 
 </head>
@@ -3756,7 +3760,14 @@ function nmPubOrgPaint(){
       + ((view || all) ? '' : ' onmousedown="nmPubOrgPickLeft(\'' + n + '\')"')
       + '><span class="chk' + (on ? ' on' : '') + '"></span><span class="pob-org">' + nmEsc(n) + '</span></div>';
   }).join('');
-  document.getElementById('pubOrgSug').innerHTML = lrows || '<div class="sug-empty">' + (all ? '已对全部机构开通' : '无可开通机构') + '</div>';
+  const allOn = left.length > 0 && left.every(n => leftSel.indexOf(n) >= 0);
+  const someOn = left.some(n => leftSel.indexOf(n) >= 0);
+  const allRow = (!view && !all && left.length)
+    ? '<div class="pob-row xfer-all" onmousedown="nmPubOrgToggleAll()">'
+      + '<span class="chk' + (allOn ? ' on' : (someOn ? ' half' : '')) + '"></span>'
+      + '<span class="pob-org">全选</span><span class="pob-tag" style="color:#8AA0C8">当前 ' + left.length + ' 家</span></div>'
+    : '';
+  document.getElementById('pubOrgSug').innerHTML = (allRow + lrows) || '<div class="sug-empty">' + (all ? '已对全部机构开通' : '无可开通机构') + '</div>';
   document.getElementById('pubOrgCnt').textContent = left.length + ' 家';
   /* 右：使用机构（已开通） */
   const rightSel = NM.pubOrgRightSel || [];
@@ -3782,6 +3793,17 @@ function nmPubOrgPaint(){
   document.getElementById('pubOrgOk').disabled = view;
 }
 function nmPubOrgSearch(v){ NM.pubOrgQ = v; nmPubOrgPaint(); }
+function nmPubOrgToggleAll(){
+  if(NM.pubOrgView || NM.pubOrgAll) return;
+  const q = String(NM.pubOrgQ || '').trim();
+  const sel = NM.pubOrgSel || [];
+  const left = NM_ORGS.filter(n => sel.indexOf(n) < 0 && (!q || n.indexOf(q) >= 0));
+  const ls = NM.pubOrgLeftSel || [];
+  const allOn = left.length > 0 && left.every(n => ls.indexOf(n) >= 0);
+  if(allOn){ NM.pubOrgLeftSel = ls.filter(n => left.indexOf(n) < 0); }
+  else { left.forEach(n => { if(ls.indexOf(n) < 0) ls.push(n); }); NM.pubOrgLeftSel = ls; }
+  nmPubOrgPaint();
+}
 function nmPubOrgPickLeft(n){
   if(NM.pubOrgView || NM.pubOrgAll) return;
   const s = NM.pubOrgLeftSel = NM.pubOrgLeftSel || [];
