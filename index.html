@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.97（2026-12-23）：终止测试 = 无结果（不生成测试记录、不展示运行轨迹/拼接输出对照，仅提示已终止） -->
 <!-- 原型版本 V3.96（2026-12-23）：模型列表补 10 条演示数据；开通仅对已发布可用；已有机构在用的模型不可测试/编辑，需先停用（停用后可编辑/重测，通过后升版发布） -->
 <!-- 原型版本 V3.95（2026-12-23）：测试抽屉新增「终止测试」「测试记录」与单条「测试结果」页；测试完成并通过=模型已发布；只有已发布模型才能对机构开通（列表「发布」改「开通」并加门禁） -->
 <!-- 原型版本 V3.94（2026-12-23）：创建流程隐藏「预览与发布」步骤（4 步）；第④步「保存模型」= 保存（草稿/更新记录）→ 提示「保存成功」→ 返回模型列表 -->
@@ -3141,9 +3142,9 @@ function nmRun(){
 function nmAbortTest(){
   if(NM._runTimer){ clearTimeout(NM._runTimer); NM._runTimer=null; }
   NM.running=false; NM.ran=false;
-  nmPushTestLog('已终止');
+  /* 终止测试：不产生测试结果，也不写测试记录（无结果） */
   renderNewModel();
-  toast('已终止测试');
+  toast('已终止测试，本次无测试结果');
 }
 function nmTestPassed(){
   const secs = nmSections();
@@ -3199,7 +3200,7 @@ function nmTestLogsCard(m){
   const rows = logs.map((lg,i)=>'<tr>'
     + '<td class="mut" style="font-size:12px;white-space:nowrap">' + nmEsc(lg.at) + '</td>'
     + '<td><b>' + nmEsc(lg.caseName) + '</b><div class="mut" style="font-size:11px">' + nmEsc(lg.caseInfo||'') + '</div></td>'
-    + '<td><span class="tag ' + (lg.result==='通过'?'green':(lg.result==='已终止'?'gray':'orange')) + '">' + nmEsc(lg.result) + '</span></td>'
+    + '<td><span class="tag ' + (lg.result==='通过'?'green':'orange') + '">' + nmEsc(lg.result) + '</span></td>'
     + '<td class="mut" style="font-size:12px">影像所见 ' + (lg.findings||[]).length + ' 句 · 诊断意见 ' + (lg.impression||[]).length + ' 句</td>'
     + '<td style="text-align:right"><button class="btn sm" onclick="nmTestLogView(' + i + ')">查看结果</button></td>'
     + '</tr>').join('');
@@ -3226,7 +3227,7 @@ function nmTestLogHtml(m, lg){
       + '<div class="nmrbcol"><div class="nmrp-sec">执行结果</div>' + out + '</div></div></div>';
   }).join('');
   return '<div class="card"><div class="ch">测试结果'
-      + '<span class="r"><span class="tag ' + (lg.result==='通过'?'green':(lg.result==='已终止'?'gray':'orange')) + '">' + nmEsc(lg.result) + '</span>'
+      + '<span class="r"><span class="tag ' + (lg.result==='通过'?'green':'orange') + '">' + nmEsc(lg.result) + '</span>'
       + '<button class="btn sm" onclick="nmTestLogBack()">← 返回测试</button></span></div>'
       + '<div class="cb" style="padding:14px 18px"><div class="lgr-met"><div><span class="lgr-k">模型</span><b>' + nmEsc(m.name||'—') + '</b>'
       + ' <span class="nmver">' + nmEsc(lg.ver||'') + '</span></div>'
