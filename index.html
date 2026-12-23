@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.95（2026-12-23）：测试抽屉新增「终止测试」「测试记录」与单条「测试结果」页；测试完成并通过=模型已发布；只有已发布模型才能对机构开通（列表「发布」改「开通」并加门禁） -->
 <!-- 原型版本 V3.94（2026-12-23）：创建流程隐藏「预览与发布」步骤（4 步）；第④步「保存模型」= 保存（草稿/更新记录）→ 提示「保存成功」→ 返回模型列表 -->
 <!-- 原型版本 V3.93（2026-12-23）：修模型测试抽屉渲染成「① 模型基本信息」的缺陷（testing 分支移到 nmStepBody 最前，优先于各步骤分支） -->
 <!-- 原型版本 V3.92（2026-12-23）：模型测试改为右侧抽屉（列表页点击「测试」→ 右侧滑出抽屉，内含原来的测试页：云导入影像 → 流程测试 → 拼接输出对照） -->
@@ -1042,6 +1043,10 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 .tdrw-bd{flex:1;min-height:0;overflow:auto;padding:14px 18px 28px}
 .tdrw-bd .card{margin-bottom:14px}
 .tdrw-bd .card:last-child{margin-bottom:0}
+
+/* ===== V3.95 测试记录 / 测试结果页 ===== */
+.lgr-met{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 24px;font-size:12.5px;color:#2E4A6B}
+.lgr-k{display:inline-block;min-width:76px;color:#8AA0C8;font-size:12px}
 </style>
 
 </head>
@@ -1312,7 +1317,7 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
     <div class="mf" style="align-items:center">
       <span id="pubOrgSelCnt" style="margin-right:auto;font-size:12px;color:#4B6285">已选 0 家</span>
       <button class="btn" onclick="nmPubOrgClose()">取消</button>
-      <button class="btn pri" id="pubOrgOk" onclick="nmPubOrgConfirm()">确认发布</button>
+      <button class="btn pri" id="pubOrgOk" onclick="nmPubOrgConfirm()">确认开通</button>
     </div>
   </div>
 </div>
@@ -3126,10 +3131,109 @@ function nmRun(){
   if(!NM.caseId){ toast('请先选择一条影像'); return; }
   const c=nmCases().find(x=>x.id===NM.caseId);
   if(c && nmMatch(c).length){ toast('该影像不满足基础 AIR 的数据需求：'+nmMatch(c)[0]); return; }
-  NM.running=true; renderNewModel();
-  setTimeout(()=>{ NM.running=false; NM.ran=true; renderNewModel();
-    toast('拼接完成：AIR 报告已按配置拼入 '+nmRows().filter(r=>r.on).length+' 个字段'+
-      (nmEditStat().ex?('，含 '+nmEditStat().ex+' 条人工补充描述'):'')+'，可在下方对照查看'); },900);
+  NM.running=true; NM.ran=false; renderNewModel();
+  if(NM._runTimer) clearTimeout(NM._runTimer);
+  NM._runTimer = setTimeout(()=>{ NM._runTimer=null; nmFinishTest(false); }, 900);
+}
+function nmAbortTest(){
+  if(NM._runTimer){ clearTimeout(NM._runTimer); NM._runTimer=null; }
+  NM.running=false; NM.ran=false;
+  nmPushTestLog('已终止');
+  renderNewModel();
+  toast('已终止测试');
+}
+function nmTestPassed(){
+  const secs = nmSections();
+  const all = (secs.findings||[]).concat(secs.impression||[]);
+  const errs = [];
+  (NM.sel||[]).forEach(id=>{ const r = nmRunRule(id); NM.rerr[id] = r.error || null; if(r.error) errs.push(id); });
+  Object.keys(NM.rerr||{}).forEach(k=>{ if(NM.rerr[k] && errs.indexOf(k)<0) errs.push(k); });
+  return all.length > 0 && errs.length === 0;
+}
+function nmPushTestLog(result){
+  if(NM.testing == null) return;
+  const m = nmModels()[NM.testing]; if(!m) return;
+  const c = nmCases().find(x=>x.id===NM.caseId) || {};
+  let airF=[], airI=[], f=[], i=[];
+  try{ const nat=nmNatural(false); airF=(nat.findings||[]).map(x=>x.txt||''); airI=(nat.impression||[]).map(x=>x.txt||''); }catch(e){}
+  try{ const secs=nmSections(); f=(secs.findings||[]).map(x=>x.txt||''); i=(secs.impression||[]).map(x=>x.txt||''); }catch(e){}
+  const runs = (NM.sel||[]).map(id=>{
+    const p = nmSmall(id) || {name:id};
+    return { name:p.name, input:nmInputGet(id), out:NM.rout[id]||null };
+  });
+  m.logs = m.logs || [];
+  m.logs.unshift({
+    at: nmNow(), by: 'VV', ver: (m.ver && m.ver!=='—') ? m.ver : nmNextVer(m.code||''),
+    caseName: c.name || '—', caseInfo: [c.pid, c.exam, c.date].filter(Boolean).join(' · '),
+    result: result, findings: f, impression: i, airF: airF, airI: airI, runs: runs,
+    fields: nmRows().filter(r=>r.on).length
+  });
+  return m.logs[0];
+}
+function nmFinishTest(byTimer){
+  NM.running=false; NM.ran=true;
+  const passed = nmTestPassed();
+  const rec = nmPushTestLog(passed ? '通过' : '未通过');
+  if(passed){
+    const m = nmModels()[NM.testing];
+    if(m){
+      if(!m.ver || m.ver==='—') m.ver = nmNextVer(m.code||'');
+      m.status = '已发布';
+      m.at = nmNow();
+      m.fields = nmRows().filter(r=>r.on).length;
+      NM.editVer = m.ver;
+    }
+  }
+  renderNewModel();
+  if(passed) toast('测试完成并通过 → 模型已发布（' + ((nmModels()[NM.testing]||{}).ver||'') + '）');
+  else toast('测试完成，但未通过（输出为空或有规则异常），模型未发布');
+}
+function nmTestLogView(i){ NM.testLogView = i; renderNewModel(); }
+function nmTestLogBack(){ NM.testLogView = null; renderNewModel(); }
+function nmTestLogsCard(m){
+  const logs = (m && m.logs) || [];
+  const rows = logs.map((lg,i)=>'<tr>'
+    + '<td class="mut" style="font-size:12px;white-space:nowrap">' + nmEsc(lg.at) + '</td>'
+    + '<td><b>' + nmEsc(lg.caseName) + '</b><div class="mut" style="font-size:11px">' + nmEsc(lg.caseInfo||'') + '</div></td>'
+    + '<td><span class="tag ' + (lg.result==='通过'?'green':(lg.result==='已终止'?'gray':'orange')) + '">' + nmEsc(lg.result) + '</span></td>'
+    + '<td class="mut" style="font-size:12px">影像所见 ' + (lg.findings||[]).length + ' 句 · 诊断意见 ' + (lg.impression||[]).length + ' 句</td>'
+    + '<td style="text-align:right"><button class="btn sm" onclick="nmTestLogView(' + i + ')">查看结果</button></td>'
+    + '</tr>').join('');
+  const body = logs.length ? ('<div class="tbl-wrap"><table class="tb"><thead><tr>'
+        + '<th style="width:150px">测试时间</th><th>测试影像</th><th style="width:90px">结果</th><th style="width:210px">输出</th><th style="width:100px;text-align:right">操作</th>'
+        + '</tr></thead><tbody>' + rows + '</tbody></table></div>')
+    : '<div class="modempty" style="padding:26px 0">还没有测试记录，导入影像并点「流程测试」后生成</div>';
+  return '<div class="card"><div class="ch">测试记录'
+    + '<span class="r"><span class="tag gray">' + logs.length + ' 条</span></span></div>'
+    + '<div class="cb" style="padding:0">' + body + '</div></div>';
+}
+function nmTestLogHtml(m, lg){
+  if(!lg) return '<div class="card"><div class="cb"><button class="btn sm" onclick="nmTestLogBack()">← 返回测试</button></div></div>';
+  const sec = (t, arr) => '<div class="rpcol" style="margin-bottom:10px"><div class="rpcol-h">' + t + '</div>'
+      + '<div class="rpcol-b">' + ((arr||[]).map(x=>'<div class="rp-line"><span class="rp-n"></span><span class="rp-t">' + nmEsc(x) + '</span></div>').join('') || '<div class="mut" style="padding:6px 0">（无）</div>') + '</div></div>';
+  const runs = (lg.runs||[]).map((r,i)=>{
+    const out = r.out
+      ? (r.out.err ? '<div class="nmrperr">⚠ ' + nmEsc(r.out.err) + '</div>'
+          : '<div class="nmrp-sec">影像所见</div>' + ((r.out.findings||[]).map(x=>'<div class="nmrp-l" style="padding-left:0">' + nmEsc(x) + '</div>').join('') || '<div class="nmrp-l mut" style="padding-left:0">（无片段）</div>')
+            + '<div class="nmrp-sec">诊断意见</div>' + ((r.out.impression||[]).map(x=>'<div class="nmrp-l" style="padding-left:0">' + nmEsc(x) + '</div>').join('') || '<div class="nmrp-l mut" style="padding-left:0">（无片段）</div>'))
+      : '<div class="nmrp-l mut" style="padding-left:0">（未执行）</div>';
+    return '<div class="nmrunc"><div class="nmrunc-h"><span class="nmrc-no">' + (i+1) + '</span>' + nmEsc(r.name) + '</div>'
+      + '<div class="nmrunbox-b nmrb2"><div class="nmrbcol"><div class="nmrp-sec">原始入参</div><pre class="nmrpin">' + nmEsc(r.input||'') + '</pre></div>'
+      + '<div class="nmrbcol"><div class="nmrp-sec">执行结果</div>' + out + '</div></div></div>';
+  }).join('');
+  return '<div class="card"><div class="ch">测试结果'
+      + '<span class="r"><span class="tag ' + (lg.result==='通过'?'green':(lg.result==='已终止'?'gray':'orange')) + '">' + nmEsc(lg.result) + '</span>'
+      + '<button class="btn sm" onclick="nmTestLogBack()">← 返回测试</button></span></div>'
+      + '<div class="cb" style="padding:14px 18px"><div class="lgr-met"><div><span class="lgr-k">模型</span><b>' + nmEsc(m.name||'—') + '</b>'
+      + ' <span class="nmver">' + nmEsc(lg.ver||'') + '</span></div>'
+      + '<div><span class="lgr-k">基础 AIR</span>' + nmEsc(m.air||'—') + '</div>'
+      + '<div><span class="lgr-k">测试影像</span>' + nmEsc(lg.caseName||'—') + ' <span class="mut">' + nmEsc(lg.caseInfo||'') + '</span></div>'
+      + '<div><span class="lgr-k">测试时间</span>' + nmEsc(lg.at) + '</div>'
+      + '<div><span class="lgr-k">拼入字段</span>' + (lg.fields||0) + ' 个</div></div></div></div>'
+    + '<div class="card"><div class="ch">拼接输出对照</div><div class="cb"><div class="nmcmp">'
+      + '<div class="nmbox"><div class="rcolh">AIR 原始输出</div>' + sec('影像所见', lg.airF) + sec('诊断意见', lg.airI) + '</div>'
+      + '<div class="nmbox"><div class="rcolh ok">拼接后输出</div>' + sec('影像所见', lg.findings) + sec('诊断意见', lg.impression) + '</div>'
+      + '</div>' + (runs ? ('<div class="nmrunc-title">小模型入参及执行结果</div>' + runs) : '') + '</div></div></div>';
 }
 function nmDefaultSplice(){
   const a=nmAir(); if(!a) return;
@@ -3449,10 +3553,12 @@ function nmTestOpen(idx){
   NM.name = m.name; NM.code = m.code;
   nmLoadCfg(m.cfg);
   NM.testing = idx;
+  NM.testLogView = null;
   renderNewModel();
 }
 function nmTestClose(){
   NM.testing = null;
+  NM.testLogView = null;
   const pn = document.getElementById('pg-newmodel');
   if(pn) pn.classList.remove('on','as-drawer');
   const w = document.getElementById('nmWrap'); if(w) w.innerHTML = '';
@@ -3496,10 +3602,11 @@ function nmModelOrgList(m){
 function nmPubOrgOpen(idx){
   const m = nmModels()[idx];
   if(!m) return;
+  if(m.status !== '已发布'){ toast('该模型尚未发布：请先在「测试」中完成测试并通过'); return; }
   NM.pubOrgIdx = idx;
   NM.pubOrgQ = '';
   NM.pubOrgSel = [];
-  document.getElementById('pubOrgTitle').textContent = '发布 · ' + m.name;
+  document.getElementById('pubOrgTitle').textContent = '开通 · ' + m.name;
   document.getElementById('pubOrgQ').value = '';
   document.getElementById('pubOrgInfo').innerHTML = '<b>' + nmEsc(m.code || '') + '</b>'
     + (m.ver ? ' · ' + nmEsc(m.ver) : '') + (m.air ? ' · ' + nmEsc(m.air) : '');
@@ -3554,7 +3661,7 @@ function nmPubOrgConfirm(){
   NM.pubOrgSel = [];
   nmPubOrgClose();
   renderModels();
-  toast('已发布到 ' + add.length + ' 家机构：' + add.join('、'));
+  toast('已开通到 ' + add.length + ' 家机构：' + add.join('、'));
 }
 function renderModels(){
   const host=$('#modelsHost');
@@ -3630,7 +3737,7 @@ function nmModelTbHtml(){
         + '<td class="mut" style="font-size:12px">' + nmEsc(m.at||'—') + '</td>'
         + '<td style="white-space:nowrap;text-align:right">'
         +   '<button class="btn linkbtn" onclick="nmTestOpen(' + i + ')">测试</button>'
-        +   '<button class="btn linkbtn" onclick="nmPubOrgOpen(' + i + ')">发布</button>'
+        +   '<button class="btn linkbtn" onclick="nmPubOrgOpen(' + i + ')">开通</button>'
         +   '<button class="btn linkbtn" onclick="nmEditModel(' + i + ')">编辑</button>'
         +   '<button class="btn linkbtn danger" onclick="nmDelModel(' + i + ')">删除</button>'
         + '</td></tr>';
@@ -4484,7 +4591,7 @@ function nmStepBody(){
         + (i<arr.length-1?'<div class="conn done"></div>':'')).join('')
     }</div>`;
     return `<div class="card"><div class="ch">导入影像，测试拼接输出
-        <span class="r"><button class="btn sm pri" onclick="nmRun()" ${NM.running?'disabled':''}>${NM.running?'⏳ 测试中…':'▶ 流程测试'}</button></span></div>
+        <span class="r">${NM.running?'<button class="btn sm" onclick="nmAbortTest()">■ 终止测试</button>':''}<button class="btn sm pri" onclick="nmRun()" ${NM.running?'disabled':''}>${NM.running?'⏳ 测试中…':'▶ 流程测试'}</button></span></div>
       <div class="srcbar">
         <span class="lb">影像来源</span>
         <button class="srcbtn" onclick="nmOpenSrc('cloud')"><span class="ic">☁</span>云导入</button>
@@ -4688,7 +4795,7 @@ function renderNewModel(){
           <span class="tdrw-x" onclick="nmTestClose()" title="关闭">×</span>
         </div>
         <div class="tdrw-sub">基础 AIR：${nmEsc(tm.air||'—')}　｜　模型编码：${nmEsc(tm.code||'—')}　｜　已发布机构：${nmEsc(nmOrgSummary(tm))}</div>
-        <div class="tdrw-bd">${nmStepBody()}</div>
+        <div class="tdrw-bd">${(NM.testLogView != null) ? nmTestLogHtml(tm, (tm.logs||[])[NM.testLogView]) : (nmStepBody() + nmTestLogsCard(tm))}</div>
       </div>
     </div>`;
     return;
