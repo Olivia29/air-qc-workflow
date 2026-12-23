@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.94（2026-12-23）：创建流程隐藏「预览与发布」步骤（4 步）；第④步「保存模型」= 保存（草稿/更新记录）→ 提示「保存成功」→ 返回模型列表 -->
 <!-- 原型版本 V3.93（2026-12-23）：修模型测试抽屉渲染成「① 模型基本信息」的缺陷（testing 分支移到 nmStepBody 最前，优先于各步骤分支） -->
 <!-- 原型版本 V3.92（2026-12-23）：模型测试改为右侧抽屉（列表页点击「测试」→ 右侧滑出抽屉，内含原来的测试页：云导入影像 → 流程测试 → 拼接输出对照） -->
 <!-- 原型版本 V3.91（2026-12-23）：模型列表重做（基础 AIR 筛选 / 按基础 AIR 分组 / 每个模型带版本号 / 已发布机构 / 操作 测试·发布·编辑·删除）；测试从创建流程抽出为独立「模型测试」页 -->
@@ -2629,7 +2630,7 @@ let NM={step:0, name:'胸部 AIR 增强版（联合第三方小模型）', code:
         para:{findings:null, impression:null}, paraOpen:{findings:0, impression:0}, paraBuf:null,
         paraSrc:{findings:0, impression:0},
         pacsQ:'', pacsPulling:{}};
-const NM_STEPS=['基本信息','选择基础 AIR','第三方小模型','模型整合','预览与发布'];
+const NM_STEPS=['基本信息','选择基础 AIR','第三方小模型','模型整合'];
 
 function nmAir(){ return AIRS.find(a=>a.id===NM.airId) || null; }
 function nmSmall(id){ return PRODUCTS.find(p=>p.id===id); }
@@ -3046,9 +3047,26 @@ function nmGoStep(i){
 function nmSaveModel(){
   const m = nmGateMsg(NM.step);
   if(m){ toast(m); return; }
-  NM.savedAt = new Date().toTimeString().slice(0,8);
-  toast('已保存模型配置');
-  if(NM.step < NM_STEPS.length-1){ NM.step++; renderNewModel(); }
+  if(!String(NM.name||'').trim()){ toast('请先填写模型名称'); return; }
+  if(!String(NM.code||'').trim()) NM.code = nmGenCode();
+  const cfg = nmSnapshot();
+  const rowsOn = nmRows().filter(r=>r.on).length;
+  const airName = (nmAir()||{}).name || '—';
+  const range = ((NM.pubScope||'all')==='all' && !(NM.pubSel||[]).length) ? '全部机构' : nmScopeText();
+  if(NM.mode==='edit' && NM.editId != null){
+    const m0 = nmModels()[NM.editId];
+    if(m0){ m0.name=NM.name; m0.desc=NM.desc; m0.cfg=cfg; m0.at=nmNow();
+            m0.air=airName; m0.sel=NM.sel.length; m0.fields=rowsOn;
+            if(m0.status!=='已发布') m0.status='草稿'; }
+  } else {
+    NM.models.push({name:NM.name, code:NM.code, ver:'—', desc:NM.desc, cfg:cfg,
+      air:airName, sel:NM.sel.length, fields:rowsOn, range:range, status:'草稿', at:nmNow()});
+    NM.mode='edit'; NM.editId=NM.models.length-1; NM.editVer='';
+  }
+  NM.step = 0;
+  toast('保存成功');
+  goView('models');
+  renderModels();
 }
 function nmNextStep(){
   const m = nmGateMsg(NM.step);
@@ -4690,7 +4708,7 @@ function renderNewModel(){
     ${nmStepBody()}
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
       ${NM.step>0?`<button class="btn" onclick="nmPrevStep()">← 上一步</button>`:''}
-      ${NM.step<NM_STEPS.length-1?`<button class="btn pri" onclick="${NM.step===3?'nmSaveModel()':'nmNextStep()'}">${NM.step===3?'保存模型':'下一步 →'}</button>`:''}
+      ${(NM.step<NM_STEPS.length-1||NM.step===3)?`<button class="btn pri" onclick="${NM.step===3?'nmSaveModel()':'nmNextStep()'}">${NM.step===3?'保存模型':'下一步 →'}</button>`:''}
     </div>`;
   $('#nmWrap').innerHTML=h;
 }
