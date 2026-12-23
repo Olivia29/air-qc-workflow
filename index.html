@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.98（2026-12-23）：停用前必须使用机构数为 0（有机构在用 → 提示先升级/更换模型）；「开通」改为开通管理（可取消已开通机构） -->
 <!-- 原型版本 V3.97（2026-12-23）：终止测试 = 无结果（不生成测试记录、不展示运行轨迹/拼接输出对照，仅提示已终止） -->
 <!-- 原型版本 V3.96（2026-12-23）：模型列表补 10 条演示数据；开通仅对已发布可用；已有机构在用的模型不可测试/编辑，需先停用（停用后可编辑/重测，通过后升版发布） -->
 <!-- 原型版本 V3.95（2026-12-23）：测试抽屉新增「终止测试」「测试记录」与单条「测试结果」页；测试完成并通过=模型已发布；只有已发布模型才能对机构开通（列表「发布」改「开通」并加门禁） -->
@@ -1321,7 +1322,7 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
     <div class="mf" style="align-items:center">
       <span id="pubOrgSelCnt" style="margin-right:auto;font-size:12px;color:#4B6285">已选 0 家</span>
       <button class="btn" onclick="nmPubOrgClose()">取消</button>
-      <button class="btn pri" id="pubOrgOk" onclick="nmPubOrgConfirm()">确认开通</button>
+      <button class="btn pri" id="pubOrgOk" onclick="nmPubOrgConfirm()">保存</button>
     </div>
   </div>
 </div>
@@ -3545,7 +3546,7 @@ function nmModels(){
       sel:['P03'], fields:2, status:'已发布', range:'机构：九江市第一人民医院', at:'2026-12-08 15:20',
       desc:'颅脑 CT 平扫：以颅脑 AIR 为基底，整合脑出血检出结果', logs:[L3]}));
     NM.models.push(mk({name:'颅脑 AIR 增强版（脑梗）', code:'MIIA-AIR-261030-003', ver:'V1.0', air:'颅脑 CT AIR', airId:'AIR02',
-      sel:['P03'], fields:2, status:'已停用', range:'机构：南昌市第一人民医院', at:'2026-12-12 10:30',
+      sel:['P03'], fields:2, status:'已停用', range:'只发布，不选机构', at:'2026-12-12 10:30',
       desc:'颅脑 CT 平扫：整合脑梗灶体积（已停用，待升级后重新发布）', logs:[L3]}));
     NM.models.push(mk({name:'颅脑 MRI 增强版（脑肿瘤）', code:'MIIA-AIR-261201-001', ver:'—', air:'颅脑核磁 AIR', airId:'AIR03',
       sel:['P01'], fields:2, status:'草稿', range:'', at:'2026-12-22 09:15',
@@ -3554,7 +3555,7 @@ function nmModels(){
       sel:['P02'], fields:2, status:'已发布', range:'机构：上饶市人民医院', at:'2026-12-15 16:45',
       desc:'膝关节 CT：整合骨赘分级与关节间隙描述', logs:[]}));
     NM.models.push(mk({name:'胸部 DR 增强版（结节）', code:'MIIA-AIR-261210-001', ver:'V1.0', air:'胸部 DR AIR', airId:'AIR05',
-      sel:['P01'], fields:2, status:'已停用', range:'全部机构', at:'2026-12-16 09:50',
+      sel:['P01'], fields:2, status:'已停用', range:'只发布，不选机构', at:'2026-12-16 09:50',
       desc:'胸部 DR 正侧位：整合结节提示（已停用）', logs:[]}));
     NM.models.push(mk({name:'主动脉 AIR 增强版（夹层）', code:'MIIA-AIR-261220-001', ver:'—', air:'主动脉 CTA AIR', airId:'AIR06',
       sel:['P03'], fields:2, status:'草稿', range:'', at:'2026-12-21 08:30',
@@ -3605,10 +3606,18 @@ function nmModelLockMsg(m){
 }
 function nmDisableModel(idx){
   const m = nmModels()[idx]; if(!m) return;
-  if(!nmModelInUse(m)){ toast('仅「已发布且已开通机构」的模型需要停用'); return; }
+  if(m.status !== '已发布'){ toast('仅「已发布」的模型可以停用'); return; }
+  const orgs = nmModelOrgList(m);
+  const all = (m.range === '全部机构');
+  if(all || orgs.length){
+    toast((all ? '该模型当前对「全部机构」开通'
+               : ('该模型仍有 ' + orgs.length + ' 家机构在使用：' + orgs.join('、')))
+      + '，请先将这些机构升级或更换为其他模型，使用机构数为 0 后才能停用');
+    return;
+  }
   m.status = '已停用'; m.at = nmNow();
   renderModels();
-  toast('已停用：' + m.name + '（已停用后可编辑 / 重新测试发布）');
+  toast('已停用：' + m.name + '（使用机构数为 0，已停用后可编辑 / 重新测试发布）');
 }
 function nmEnableModel(idx){
   const m = nmModels()[idx]; if(!m) return;
@@ -3675,12 +3684,13 @@ function nmModelOrgList(m){
 function nmPubOrgOpen(idx){
   const m = nmModels()[idx];
   if(!m) return;
-  if(m.status === '已停用'){ toast('该模型已停用，请先启用或重新测试发布后再对机构开通'); return; }
+  if(m.status === '已停用'){ toast('该模型已停用，请先启用或重新测试发布后再管理开通机构'); return; }
   if(m.status !== '已发布'){ toast('该模型尚未发布：请先在「测试」中完成测试并通过'); return; }
   NM.pubOrgIdx = idx;
   NM.pubOrgQ = '';
-  NM.pubOrgSel = [];
-  document.getElementById('pubOrgTitle').textContent = '开通 · ' + m.name;
+  NM.pubOrgAll = (m.range === '全部机构');
+  NM.pubOrgSel = nmModelOrgList(m).slice();
+  document.getElementById('pubOrgTitle').textContent = '开通管理 · ' + m.name;
   document.getElementById('pubOrgQ').value = '';
   document.getElementById('pubOrgInfo').innerHTML = '<b>' + nmEsc(m.code || '') + '</b>'
     + (m.ver ? ' · ' + nmEsc(m.ver) : '') + (m.air ? ' · ' + nmEsc(m.air) : '');
@@ -3689,53 +3699,68 @@ function nmPubOrgOpen(idx){
 }
 function nmPubOrgPaint(){
   const m = nmModels()[NM.pubOrgIdx] || {};
-  const done = nmModelOrgList(m);
-  const all = (m.range === '全部机构');
+  const cur = nmModelOrgList(m);
+  const curAll = !!NM.pubOrgAll;
   const q = String(NM.pubOrgQ || '').trim();
   let list = NM_ORGS.filter(n => !q || n.indexOf(q) >= 0);
-  /* 已发布的排在最前面（置灰），便于看到哪些已发过 */
-  list = list.slice().sort((a, b) => ((all || done.indexOf(b) >= 0) ? 1 : 0) - ((all || done.indexOf(a) >= 0) ? 1 : 0));
   const sel = NM.pubOrgSel || [];
+  list = list.slice().sort((a, b) => ((sel.indexOf(b) >= 0) ? 1 : 0) - ((sel.indexOf(a) >= 0) ? 1 : 0));
   const MAX = 60;
   const rows = list.slice(0, MAX).map(n => {
-    const isDone = all || done.indexOf(n) >= 0;
-    const on = sel.indexOf(n) >= 0;
-    return '<div class="pob-row' + (isDone ? ' dis' : '') + '"'
-      + (isDone ? '' : ' onmousedown="nmPubOrgPick(\'' + n + '\')"')
-      + '><span class="chk' + ((isDone || on) ? ' on' : '') + '"></span>'
-      + '<span class="pob-org">' + nmEsc(n) + '</span>'
-      + (isDone ? '<span class="pob-tag done">已发布</span>' : (on ? '<span class="pob-tag">待发布</span>' : ''))
-      + '</div>';
+    const was = cur.indexOf(n) >= 0;
+    const on = curAll || sel.indexOf(n) >= 0;
+    let tag = '';
+    if(curAll) tag = '<span class="pob-tag done">已开通</span>';
+    else if(on && !was) tag = '<span class="pob-tag">新开通</span>';
+    else if(!on && was) tag = '<span class="pob-tag" style="color:#C0392B">将取消</span>';
+    else if(was) tag = '<span class="pob-tag done">已开通</span>';
+    return '<div class="pob-row' + (curAll ? ' dis' : '') + '"'
+      + (curAll ? '' : ' onmousedown="nmPubOrgPick(\'' + n + '\')"')
+      + '><span class="chk' + (on ? ' on' : '') + '"></span>'
+      + '<span class="pob-org">' + nmEsc(n) + '</span>' + tag + '</div>';
   }).join('');
   document.getElementById('pubOrgSug').innerHTML = rows || '<div class="sug-empty">未找到匹配「' + nmEsc(q) + '」的机构</div>';
   document.getElementById('pubOrgCnt').textContent = list.length + ' 家';
-  document.getElementById('pubOrgDone').textContent = all ? '已发布：全部机构' : ('已发布 ' + done.length + ' 家');
-  document.getElementById('pubOrgSelCnt').textContent = '已选 ' + sel.length + ' 家';
-  document.getElementById('pubOrgOk').disabled = sel.length === 0;
+  document.getElementById('pubOrgDone').innerHTML = curAll
+    ? '当前：全部机构 <button class="btn sm" style="margin-left:8px" onclick="nmPubOrgCancelAll()">取消全部开通</button>'
+    : ('当前使用机构 ' + cur.length + ' 家');
+  document.getElementById('pubOrgSelCnt').textContent = curAll ? '全部机构（不可逐家调整）' : ('已选 ' + sel.length + ' 家');
+  document.getElementById('pubOrgOk').disabled = curAll;
 }
 function nmPubOrgSearch(v){ NM.pubOrgQ = v; nmPubOrgPaint(); }
 function nmPubOrgPick(n){
-  const m = nmModels()[NM.pubOrgIdx] || {};
-  if(m.range === '全部机构' || nmModelOrgList(m).indexOf(n) >= 0) return;
+  if(NM.pubOrgAll) return;
   const sel = NM.pubOrgSel = NM.pubOrgSel || [];
   const i = sel.indexOf(n);
   if(i >= 0) sel.splice(i, 1); else sel.push(n);
   nmPubOrgPaint();
 }
+function nmPubOrgCancelAll(){
+  const m = nmModels()[NM.pubOrgIdx]; if(!m) return;
+  m.range = '只发布，不选机构';
+  (NM.published || []).forEach(p => { if(p.code === m.code && p.ver === m.ver) p.range = m.range; });
+  NM.pubOrgAll = false; NM.pubOrgSel = [];
+  nmPubOrgPaint();
+  renderModels();
+  toast('已取消「全部机构」开通');
+}
 function nmPubOrgClose(){ document.getElementById('mkPubOrg').classList.remove('show'); }
 function nmPubOrgConfirm(){
   const m = nmModels()[NM.pubOrgIdx];
   if(!m) return;
-  const add = (NM.pubOrgSel || []).slice();
-  if(!add.length) return;
-  const uniq = nmModelOrgList(m).slice();
-  add.forEach(n => { if(uniq.indexOf(n) < 0) uniq.push(n); });
-  m.range = '机构：' + uniq.join('、');
+  const sel = (NM.pubOrgSel || []).slice();
+  const before = nmModelOrgList(m);
+  const added = sel.filter(n => before.indexOf(n) < 0);
+  const removed = before.filter(n => sel.indexOf(n) < 0);
+  m.range = sel.length ? ('机构：' + sel.join('、')) : '只发布，不选机构';
   (NM.published || []).forEach(p => { if(p.code === m.code && p.ver === m.ver) p.range = m.range; });
   NM.pubOrgSel = [];
   nmPubOrgClose();
   renderModels();
-  toast('已开通到 ' + add.length + ' 家机构：' + add.join('、'));
+  const parts = [];
+  if(added.length) parts.push('新开通 ' + added.length + ' 家');
+  if(removed.length) parts.push('取消开通 ' + removed.length + ' 家');
+  toast(parts.length ? ('开通机构已更新：' + parts.join('，')) : '开通机构未变化');
 }
 function renderModels(){
   const host=$('#modelsHost');
@@ -3816,7 +3841,7 @@ function nmModelTbHtml(){
         +   '<button class="btn linkbtn' + (inUse ? ' dis' : '') + '"' + (inUse ? ' title="已有机构在使用，需先停用"' : '') + ' onclick="nmEditModel(' + i + ')">编辑</button>'
         +   (st === '已停用'
               ? '<button class="btn linkbtn" onclick="nmEnableModel(' + i + ')">启用</button>'
-              : (inUse ? '<button class="btn linkbtn" onclick="nmDisableModel(' + i + ')">停用</button>' : ''))
+              : (st === '已发布' ? '<button class="btn linkbtn" onclick="nmDisableModel(' + i + ')">停用</button>' : ''))
         +   '<button class="btn linkbtn danger" onclick="nmDelModel(' + i + ')">删除</button>'
         + '</td></tr>';
     }).join('');
