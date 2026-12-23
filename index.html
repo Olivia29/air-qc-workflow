@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.91（2026-12-23）：模型列表重做（基础 AIR 筛选 / 按基础 AIR 分组 / 每个模型带版本号 / 已发布机构 / 操作 测试·发布·编辑·删除）；测试从创建流程抽出为独立「模型测试」页 -->
 <!-- 原型版本 V3.90（2026-12-23）：模型整合 · 「保存并执行」移到卡片标题行右侧，与每个小模型名称平级（工程规则框内不再放按钮） -->
 <!-- 原型版本 V3.89（2026-12-23）：模型整合（第④步）底部「下一步 →」改为「保存模型」（保存后进入测试输出） -->
 <!-- 原型版本 V3.88（2026-12-23）：去掉步骤页右上「发布模型」、基础 AIR「清除选择」、模型整合「参与整合 N / N 个」；模型整合每张小模型卡片左「原始入参」/ 右「工程规则」左右分布，保存并执行直接执行 -->
@@ -1010,6 +1011,18 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 .nmrc2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
 .nmrc2 .nmcode{min-height:236px;font-size:11.5px;line-height:1.7}
 @media (max-width:1100px){ .nmrc2{grid-template-columns:minmax(0,1fr)} }
+
+/* ===== V3.91 模型列表（筛选 / 分组 / 版本 / 操作） ===== */
+.modbar{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid #EBF1FA}
+.mb-l{font-size:12.5px;color:#4B6285}
+.mb-sel{width:210px;margin:0;height:30px}
+.mb-q{width:240px;margin:0;height:30px}
+.modcnt{margin-left:auto;font-size:12px;color:#8AA0C8}
+.modgrp td{background:#F5F9FF !important;padding:8px 14px !important;border-bottom:1px solid #E8F0FA}
+.mg-air{font-size:12.5px;font-weight:700;color:#1F3C88}
+.mg-cnt{margin-left:10px;font-size:12px;color:#8AA0C8}
+.modver{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#1F3C88}
+.nmver{margin-left:8px;font-size:12px;font-weight:400;color:#8AA0C8;font-family:ui-monospace,Consolas,monospace}
 </style>
 
 </head>
@@ -2596,7 +2609,7 @@ let NM={step:0, name:'胸部 AIR 增强版（联合第三方小模型）', code:
         para:{findings:null, impression:null}, paraOpen:{findings:0, impression:0}, paraBuf:null,
         paraSrc:{findings:0, impression:0},
         pacsQ:'', pacsPulling:{}};
-const NM_STEPS=['基本信息','选择基础 AIR','第三方小模型','模型整合','测试输出','预览与发布'];
+const NM_STEPS=['基本信息','选择基础 AIR','第三方小模型','模型整合','预览与发布'];
 
 function nmAir(){ return AIRS.find(a=>a.id===NM.airId) || null; }
 function nmSmall(id){ return PRODUCTS.find(p=>p.id===id); }
@@ -2999,10 +3012,6 @@ function nmGateMsg(i){
   if(i===0 && !String(NM.name||'').trim()) return '请先填写模型名称';
   if(i===1 && !NM.airId) return '请先选择基础 AIR 作为报告基底';
   if(i===2 && !NM.sel.length) return '请至少选择 1 个第三方小模型';
-  if(i===4){
-    if(!NM.uploads.length) return '请先导入 1 条测试影像';
-    if(!NM.ran) return '请先完成流程测试，确认输出结果';
-  }
   return '';
 }
 /* 步骤条点击：编辑态全部可点；新建态只能回退，前进必须逐级且满足当前步必做项 */
@@ -3396,6 +3405,20 @@ function nmNewModel(){
   renderNewModel();
   toast('已进入新建模型');
 }
+function nmTestOpen(idx){
+  const m = nmModels()[idx]; if(!m) return;
+  NM.mode = 'edit'; NM.editId = idx; NM.editVer = m.ver || '';
+  NM.name = m.name; NM.code = m.code;
+  nmLoadCfg(m.cfg);
+  NM.testing = idx;
+  goView('newmodel');
+  toast('模型测试：' + m.name);
+}
+function nmTestClose(){
+  NM.testing = null;
+  goView('models');
+  renderModels();
+}
 function nmEditModel(i){
   const m = nmModels()[i]; if(!m) return;
   NM.mode = 'edit'; NM.editId = i; NM.editVer = m.ver || '';
@@ -3498,53 +3521,119 @@ function renderModels(){
   const host=$('#modelsHost');
   if(host) host.innerHTML = nmModelListCard();
 }
-function nmModelsPage(n){ NM.modPage = n; renderModels(); }
-function nmModelListCard(){
-  const list = nmModels();
-  const size = 10, total = list.length;
-  const pages = Math.max(1, Math.ceil(total/size));
-  let cur = Number(NM.modPage||1);
-  if(cur < 1) cur = 1; if(cur > pages) cur = pages;
+function nmModelsPage(n){ NM.modPage = n; const h=document.getElementById('modTbHost'); if(h){ h.innerHTML = nmModelTbHtml(); } else { renderModels(); } }
+function nmModelVer(m){
+  const v = String(m.ver || '');
+  if(v && v !== '—') return v;
+  return nmNextVer(m.code || '');
+}
+function nmOrgSummary(m){
+  const r = String(m.range || '');
+  if(r === '全部机构') return '全部机构';
+  const o = nmModelOrgList(m);
+  if(o.length) return o.length + ' 家';
+  if(r.indexOf('只发布') === 0) return '未指定';
+  return '—';
+}
+function nmOrgTitle(m){
+  const r = String(m.range || '');
+  const o = nmModelOrgList(m);
+  return o.length ? ('机构：' + o.join('、')) : (r || '—');
+}
+function nmModFiltered(){
+  const fAir = NM.modAir || '全部';
+  const fQ = String(NM.modQ || '').trim();
+  return nmModels().map((m,i)=>({m,i})).filter(x=>{
+    if(fAir !== '全部' && (x.m.air || '') !== fAir) return false;
+    if(fQ && ((x.m.name||'') + ' ' + (x.m.code||'')).indexOf(fQ) < 0) return false;
+    return true;
+  });
+}
+function nmModCntText(){
+  const all = nmModels().length, f = nmModFiltered().length;
+  return (f === all) ? ('共 ' + all + ' 个模型') : ('筛选出 ' + f + ' 个 / 共 ' + all + ' 个');
+}
+function nmModRefresh(){
+  const h = document.getElementById('modTbHost'); if(h) h.innerHTML = nmModelTbHtml();
+  const c = document.getElementById('modCnt'); if(c) c.textContent = nmModCntText();
+}
+function nmModQ(v){
+  NM.modQ = v; NM.modPage = 1;
+  const h = document.getElementById('modTbHost'); if(h) h.innerHTML = nmModelTbHtml();
+  const c = document.getElementById('modCnt'); if(c) c.textContent = nmModCntText();
+}
+function nmModelTbHtml(){
+  const filtered = nmModFiltered();
+  const size = 10, total = filtered.length;
+  const pages = Math.max(1, Math.ceil(total / size));
+  let cur = Number(NM.modPage || 1); if(cur < 1) cur = 1; if(cur > pages) cur = pages;
   NM.modPage = cur;
-  const start = (cur-1)*size;
-  const slice = list.slice(start, start+size);
-  const rows = slice.map((m,i)=>{
-    const idx = start + i;
-    return `<tr>
-      <td><b>${nmEsc(m.name)}</b>${NM.editId===idx?' <span class="tag blue">编辑中</span>':''}</td>
-      <td class="mono" style="font-size:12px">${nmEsc(m.code)}</td>
-      <td><b>${nmEsc(m.ver||'—')}</b></td>
-      <td>${nmEsc(m.air||'—')}</td>
-      <td><span class="tag ${m.status==='已发布'?'green':(m.status==='草稿'?'gray':'orange')}">${nmEsc(m.status||'草稿')}</span></td>
-      <td><div class="tb-desc" title="${nmEsc(m.desc||'')}">${nmEsc(m.desc||'—')}</div></td>
-      <td class="mut" style="font-size:12px">${nmEsc(m.at||'—')}</td>
-      <td style="white-space:nowrap;text-align:right">
-        <button class="btn linkbtn" onclick="nmPubOrgOpen(${idx})">发布</button>
-        <button class="btn linkbtn" onclick="nmEditModel(${idx})">编辑</button>
-        <button class="btn linkbtn danger" onclick="nmDelModel(${idx})">删除</button>
-      </td></tr>`;
+  const slice = filtered.slice((cur-1)*size, cur*size);
+  /* 按基础 AIR 分组（AIRS 顺序优先） */
+  const gs = [], gi = {};
+  slice.forEach(x=>{ const k = x.m.air || '—'; if(!gi[k]){ gi[k] = {air:k, rows:[]}; gs.push(gi[k]); } gi[k].rows.push(x); });
+  const airIdx = k => { const i = AIRS.findIndex(a=>a.name === k); return i < 0 ? 999 : i; };
+  gs.sort((x,y)=>airIdx(x.air) - airIdx(y.air));
+  const rows = gs.map(g=>{
+    const cntAll = filtered.filter(x=>(x.m.air || '—') === g.air).length;
+    const head = '<tr class="modgrp"><td colspan="7"><span class="mg-air">基础 AIR：' + nmEsc(g.air) + '</span>'
+      + '<span class="mg-cnt">' + cntAll + ' 个模型</span></td></tr>';
+    const trs = g.rows.map(({m,i})=>{
+      const ver = nmModelVer(m);
+      const st = m.status || '草稿';
+      const stCls = st==='已发布' ? 'green' : (st==='草稿' ? 'gray' : 'orange');
+      return '<tr>'
+        + '<td><b>' + nmEsc(m.name) + '</b>' + ((NM.editId===i && NM.mode==='edit') ? ' <span class="tag blue">编辑中</span>' : '') + '</td>'
+        + '<td><b class="modver">' + nmEsc(ver) + '</b></td>'
+        + '<td><span class="tag ' + stCls + '">' + nmEsc(st) + '</span></td>'
+        + '<td><span class="mut" style="font-size:12px" title="' + nmEsc(nmOrgTitle(m)) + '">' + nmEsc(nmOrgSummary(m)) + '</span></td>'
+        + '<td><div class="tb-desc" title="' + nmEsc(m.desc||'') + '">' + nmEsc(m.desc||'—') + '</div></td>'
+        + '<td class="mut" style="font-size:12px">' + nmEsc(m.at||'—') + '</td>'
+        + '<td style="white-space:nowrap;text-align:right">'
+        +   '<button class="btn linkbtn" onclick="nmTestOpen(' + i + ')">测试</button>'
+        +   '<button class="btn linkbtn" onclick="nmPubOrgOpen(' + i + ')">发布</button>'
+        +   '<button class="btn linkbtn" onclick="nmEditModel(' + i + ')">编辑</button>'
+        +   '<button class="btn linkbtn danger" onclick="nmDelModel(' + i + ')">删除</button>'
+        + '</td></tr>';
+    }).join('');
+    return head + trs;
   }).join('');
-  const body = total ? rows
-    : '<tr><td colspan="8" class="modempty">还没有模型，点右上「＋ 新建模型」开始创建</td></tr>';
+  const body = total ? rows : '<tr><td colspan="7" class="modempty">'
+      + (nmModels().length ? '没有符合条件的模型，试试调整筛选条件' : '还没有模型，点右上「＋ 新建模型」开始创建') + '</td></tr>';
   const pager = total > size ? (() => {
     const nums = [];
-    for(let i=1;i<=pages;i++) nums.push(`<button class="pgbtn${i===cur?' on':''}" onclick="nmModelsPage(${i})">${i}</button>`);
-    return `<div class="pager">
-      <span class="pginfo">共 ${total} 条</span>
-      <button class="btn sm" ${cur===1?'disabled':''} onclick="nmModelsPage(${cur-1})">上一页</button>
-      ${nums.join('')}
-      <button class="btn sm" ${cur===pages?'disabled':''} onclick="nmModelsPage(${cur+1})">下一页</button>
-    </div>`;
+    for(let i=1;i<=pages;i++) nums.push('<button class="pgbtn' + (i===cur?' on':'') + '" onclick="nmModelsPage(' + i + ')">' + i + '</button>');
+    return '<div class="pager">'
+      + '<span class="pginfo">共 ' + total + ' 条</span>'
+      + '<button class="btn sm" ' + (cur===1?'disabled':'') + ' onclick="nmModelsPage(' + (cur-1) + ')">上一页</button>'
+      + nums.join('')
+      + '<button class="btn sm" ' + (cur===pages?'disabled':'') + ' onclick="nmModelsPage(' + (cur+1) + ')">下一页</button>'
+      + '</div>';
   })() : '';
+  return `<div class="tbl-wrap"><table class="tb">
+      <thead><tr>
+        <th style="min-width:190px">模型名称</th><th style="width:86px">版本</th><th style="width:86px">状态</th>
+        <th style="width:120px">已发布机构</th><th>模型说明</th><th style="width:140px">更新时间</th>
+        <th style="width:210px;text-align:right">操作</th>
+      </tr></thead>
+      <tbody>${body}</tbody></table>
+      ${pager}</div>`;
+}
+function nmModelListCard(){
+  const all = nmModels();
+  const airNames = AIRS.map(a=>a.name);
+  const cur = NM.modAir || '全部';
+  const opts = ['全部'].concat(airNames).map(n=>
+    '<option value="' + nmEsc(n) + '"' + (n===cur?' selected':'') + '>' + nmEsc(n) + '</option>').join('');
   return `<div class="card" style="margin-bottom:14px">
-      <div class="cb tbl-wrap"><table class="tb">
-        <thead><tr>
-          <th style="min-width:200px">模型名称</th><th style="min-width:170px">模型编码</th><th style="width:70px">版本</th>
-          <th style="min-width:150px">基础 AIR</th><th style="width:90px">状态</th><th>模型说明</th>
-          <th style="width:140px">更新时间</th><th style="width:150px;text-align:right">操作</th>
-        </tr></thead>
-        <tbody>${body}</tbody></table>
-        ${pager}</div></div>`;
+    <div class="modbar">
+      <span class="mb-l">基础 AIR</span>
+      <select class="inp mb-sel" onchange="NM.modAir=this.value; NM.modPage=1; nmModRefresh();">${opts}</select>
+      <input id="modQ" class="inp mb-q" placeholder="搜索模型名称 / 编码" value="${nmEsc(NM.modQ||'')}" oninput="nmModQ(this.value)">
+      <span class="modcnt" id="modCnt">${nmModCntText()}</span>
+    </div>
+    <div id="modTbHost">${nmModelTbHtml()}</div>
+  </div>`;
 }
 /* ===== V3.58 发布范围与版本撤回 ===== */
 /* V3.82 发布范围 · 指定机构：140+ 家机构，搜索 + 已选标签 + 候选下拉 */
@@ -3654,7 +3743,6 @@ function nmPublish(){ if(!NM.airId){ toast('请先选择基础 AIR 作为报告�
   if(!rows.length){ toast('请至少勾选 1 个要拼入报告的字段'); nmGo(3); return; }
   /* 拼入位置相关校验已随「位置」字段下线，不再阻断发布 */
   if(nmBadRefs()){ toast('报告里有 '+nmBadRefs()+' 处字段引用无法解析，请回到「字段拼接」检查（模型/字段是否可用）'); nmGo(3); return; }
-  if(!NM.ran){ toast('请先在「测试输出」里选一条影像跑一遍拼接结果'); nmGo(4); return; }
   const __ver = nmNextVer(NM.code);
   const __cfg = nmSnapshot();
   if(NM.mode === 'edit' && NM.editId != null){
@@ -4275,7 +4363,6 @@ function nmCheckCard(){
       + '<button class="btn pri" onclick="nmPublish()">'
       + '✔ ' + (NM.mode==='edit' ? '保存并发布新版本' : '发布模型到标准 AI 能力池') + '</button>'
       + '<button class="btn" onclick="nmSaveDraft()">⧉ 保存草稿</button>'
-      + '<button class="btn" onclick="nmGo(4)">← 回去测试输出</button>'
       + '</div></div></div>';
 }
 function nmSaveDraft(){ if(!NM.airId){ toast('请先选择基础 AIR 作为报告基底'); nmGo(1); return; } 
@@ -4438,7 +4525,7 @@ function nmStepBody(){
       ${cards}`;
   }
 
-  if(NM.step===4){
+  if(NM.testing != null){
     const secs=nmSections();
     const srcTag = s => `<span class="tag ${s==='PACS3 导入'?'purple':(s==='云导入'?'blue':'gray')}">${s}</span>`;
     const cases=nmCases().map(c=>{
@@ -4487,7 +4574,7 @@ function nmStepBody(){
           <div class="st-name">${x.n}</div><div class="st-sub">${x.s==='done'?'完成':'待确认'}</div></div>`
         + (i<arr.length-1?'<div class="conn done"></div>':'')).join('')
     }</div>`;
-    return `<div class="card"><div class="ch">⑤ 导入影像，测试拼接输出
+    return `<div class="card"><div class="ch">导入影像，测试拼接输出
         <span class="r"><button class="btn sm pri" onclick="nmRun()" ${NM.running?'disabled':''}>${NM.running?'⏳ 测试中…':'▶ 流程测试'}</button></span></div>
       <div class="srcbar">
         <span class="lb">影像来源</span>
@@ -4546,8 +4633,18 @@ function nmStepBody(){
       </table></div></div>`:''}`;
 }
 function renderNewModel(){
+  if(NM.testing != null){
+    const tm = nmModels()[NM.testing] || {};
+    try{ nmSyncSections(); }catch(e){}
+    $('#nmWrap').innerHTML = `<div class="ph"><h2>🧪 模型测试 · ${nmEsc(tm.name||'')}${(tm.ver && tm.ver!=='—') ? '<span class="nmver">'+nmEsc(tm.ver)+'</span>' : ''}</h2>
+      <div class="r"><button class="btn sm" onclick="nmTestClose()">← 返回模型列表</button></div></div>
+      <div class="card" style="margin-bottom:14px"><div class="cb" style="padding:11px 18px">
+        <span class="mut" style="font-size:12.5px">基础 AIR：${nmEsc(tm.air||'—')}　｜　模型编码：${nmEsc(tm.code||'—')}　｜　已发布机构：${nmEsc(nmOrgSummary(tm))}</span>
+      </div></div>` + nmStepBody();
+    return;
+  }
   const a=nmAir(), rows=nmRows(), on=rows.filter(r=>r.on), conf=nmConflicts(), st=nmEditStat();
-  if(NM.step===3 || NM.step===4 || NM.step===5) nmSyncSections();
+  if(NM.step>=3) nmSyncSections();
   let h=`<div class="ph"><h2>🧬 ${NM.mode==='edit' ? '编辑模型' : '创建模型'}${NM.mode==='edit' && NM.editVer ? ' · '+NM.editVer : ''}</h2>
       <div class="r"><button class="btn sm" onclick="goView('models')">← 返回列表</button></div></div>
     <div class="card" style="margin-bottom:14px"><div class="cb" style="padding:12px 18px">
