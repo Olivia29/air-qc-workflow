@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.109（2026-12-24）：同一基础 AIR 下一个机构只能开通一个模型——开通穿梭框左栏「待开通机构」自动排除已被同 AIR 其他已发布模型占用的机构；全部被占用时提示「其余机构已被同基础 AIR 的其他模型占用」；种子数据同步（肺结节 2 家、肋骨骨折 2 家、脑出血 全部机构） -->
 <!-- 原型版本 V3.108（2026-12-24）：模型列表改为「一个基础 AIR 一张卡片」——卡片头=基础 AIR（名称/版本/模态/部位 + N 个模型，可折叠），卡片内为该 AIR 的模型表（6 列）；筛选/搜索时强制展开 -->
 <!-- 原型版本 V3.107（2026-12-23）：① 编辑模型锁定已选基础 AIR；② 新增状态「待测试」：创建流程 1/2/3 步退出自动存草稿（草稿不可测试），点「保存模型」→ 待测试可测试；③ 测试进行中模型不可编辑（busy 锁） -->
 <!-- 原型版本 V3.106（2026-12-23）：终止测试也生成测试记录（结果=无结果；记录保留于测试记录列表，可查看结果页但无对照输出） -->
@@ -3638,10 +3639,10 @@ function nmModels(){
         out:{findings:['脑实质内见高密度灶，出血量约 12 mL。'], impression:['脑出血（基底节区），出血量约 12 mL。'], err:null}}]};
 
     NM.models.push(mk({name:'胸部 AIR 增强版（肺结节）', code:'MIIA-AIR-261028-001', ver:'V1.2', air:'胸部 CT AIR', airId:'AIR01',
-      sel:['P01','P02'], fields:5, status:'已发布', range:'全部机构', at:'2026-11-02 09:10',
+      sel:['P01','P02'], fields:5, status:'已发布', range:'机构：浮梁县人民医院、彭泽县人民医院', at:'2026-11-02 09:10',
       desc:'以胸部 AIR 报告为基底，把肺结节的检出 / 量化结果整合进「影像所见」与「诊断意见」', logs:[L1,L2]}));
     NM.models.push(mk({name:'胸部 AIR 增强版（肋骨骨折）', code:'MIIA-AIR-261028-002', ver:'V1.0', air:'胸部 CT AIR', airId:'AIR01',
-      sel:['P02'], fields:2, status:'已发布', range:'机构：浮梁县人民医院、彭泽县人民医院', at:'2026-12-05 14:20',
+      sel:['P02'], fields:2, status:'已发布', range:'机构：九江市第一人民医院、上饶市人民医院', at:'2026-12-05 14:20',
       desc:'胸部 CT 平扫：整合肋骨骨折部位与条数', logs:[]}));
     NM.models.push(mk({name:'胸部 AIR 增强版（胸膜病变）', code:'MIIA-AIR-261028-003', ver:'V1.0', air:'胸部 CT AIR', airId:'AIR01',
       sel:['P01'], fields:3, status:'已发布', range:'只发布，不选机构', at:'2026-12-10 11:05',
@@ -3650,7 +3651,7 @@ function nmModels(){
       sel:['P01'], fields:3, status:'待发布', range:'', at:'2026-12-22 17:40',
       desc:'体检场景：测试已通过待发布（点「测试通过并发布」后生效）', logs:[]}));
     NM.models.push(mk({name:'颅脑 AIR 增强版（脑出血）', code:'MIIA-AIR-261030-002', ver:'V1.1', air:'颅脑 CT AIR', airId:'AIR02',
-      sel:['P03'], fields:2, status:'已发布', range:'机构：九江市第一人民医院', at:'2026-12-08 15:20',
+      sel:['P03'], fields:2, status:'已发布', range:'全部机构', at:'2026-12-08 15:20',
       desc:'颅脑 CT 平扫：以颅脑 AIR 为基底，整合脑出血检出结果', logs:[L3]}));
     NM.models.push(mk({name:'颅脑 AIR 增强版（脑梗）', code:'MIIA-AIR-261030-003', ver:'V1.0', air:'颅脑 CT AIR', airId:'AIR02',
       sel:['P03'], fields:2, status:'已停用', range:'只发布，不选机构', at:'2026-12-12 10:30',
@@ -3821,14 +3822,29 @@ function nmPubOrgOpen(idx, view){
   document.getElementById('mkPubOrg').classList.add('show');
   nmPubOrgPaint();
 }
+/* V3.109 同一基础 AIR 下，一个机构只能开通一个模型：返回被同 AIR 其他已发布模型占用的机构 → 模型名 */
+function nmAirOrgsTaken(m, selfIdx){
+  const taken = {};
+  if(!m) return taken;
+  nmModels().forEach((x, i) => {
+    if(i === selfIdx) return;
+    if(x.status !== '已发布') return;
+    if((x.air || '') !== (m.air || '')) return;
+    if(x.range === '全部机构'){ NM_ORGS.forEach(n => { taken[n] = x.name; }); return; }
+    nmModelOrgList(x).forEach(n => { taken[n] = x.name; });
+  });
+  return taken;
+}
 function nmPubOrgPaint(){
   const m = nmModels()[NM.pubOrgIdx] || {};
   const view = !!NM.pubOrgView;
   const all = !!NM.pubOrgAll;
   const sel = NM.pubOrgSel || [];
   const q = String(NM.pubOrgQ || '').trim();
-  /* 左：待开通机构（不在已开通集合中） */
-  let left = all ? [] : NM_ORGS.filter(n => sel.indexOf(n) < 0);
+  const taken = all ? {} : nmAirOrgsTaken(m, NM.pubOrgIdx);
+  const takenCnt = Object.keys(taken).length;
+  /* 左：待开通机构（不在已开通集合中，且未被同基础 AIR 其他模型占用） */
+  let left = all ? [] : NM_ORGS.filter(n => sel.indexOf(n) < 0 && !taken[n]);
   if(q) left = left.filter(n => n.indexOf(q) >= 0);
   const leftSel = NM.pubOrgLeftSel || [];
   const lrows = left.slice(0, 90).map(n => {
@@ -3844,7 +3860,10 @@ function nmPubOrgPaint(){
       + '<span class="chk' + (allOn ? ' on' : (someOn ? ' half' : '')) + '"></span>'
       + '<span class="pob-org">全选</span><span class="pob-tag" style="color:#8AA0C8">当前 ' + left.length + ' 家</span></div>'
     : '';
-  document.getElementById('pubOrgSug').innerHTML = (allRow + lrows) || '<div class="sug-empty">' + (all ? '已对全部机构开通' : '无可开通机构') + '</div>';
+  document.getElementById('pubOrgSug').innerHTML = (allRow + lrows) || '<div class="sug-empty">'
+    + (all ? '已对全部机构开通'
+        : (q ? ('未找到匹配「' + nmEsc(q) + '」的机构')
+        : (takenCnt > 0 ? '其余机构已被同基础 AIR 的其他模型占用' : '无可开通机构'))) + '</div>';
   document.getElementById('pubOrgCnt').textContent = left.length + ' 家';
   /* 右：使用机构（已开通） */
   const rightSel = NM.pubOrgRightSel || [];
@@ -3882,7 +3901,8 @@ function nmPubOrgToggleAll(){
   if(NM.pubOrgView || NM.pubOrgAll) return;
   const q = String(NM.pubOrgQ || '').trim();
   const sel = NM.pubOrgSel || [];
-  const left = NM_ORGS.filter(n => sel.indexOf(n) < 0 && (!q || n.indexOf(q) >= 0));
+  const taken = nmAirOrgsTaken(nmModels()[NM.pubOrgIdx] || {}, NM.pubOrgIdx);
+  const left = NM_ORGS.filter(n => sel.indexOf(n) < 0 && !taken[n] && (!q || n.indexOf(q) >= 0));
   const ls = NM.pubOrgLeftSel || [];
   const allOn = left.length > 0 && left.every(n => ls.indexOf(n) >= 0);
   if(allOn){ NM.pubOrgLeftSel = ls.filter(n => left.indexOf(n) < 0); }
