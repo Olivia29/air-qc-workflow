@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.110（2026-12-24）：同一基础 AIR 下机构互斥改为「置灰不可选」——被同 AIR 其他已发布模型占用的机构仍显示在待开通列表（灰显、不可勾选、不可全选、带「已被占用」标签与悬浮说明），待开通家数与全选只算可选机构；全部被占用时顶部给占用提示 -->
 <!-- 原型版本 V3.109（2026-12-24）：同一基础 AIR 下一个机构只能开通一个模型——开通穿梭框左栏「待开通机构」自动排除已被同 AIR 其他已发布模型占用的机构；全部被占用时提示「其余机构已被同基础 AIR 的其他模型占用」；种子数据同步（肺结节 2 家、肋骨骨折 2 家、脑出血 全部机构） -->
 <!-- 原型版本 V3.108（2026-12-24）：模型列表改为「一个基础 AIR 一张卡片」——卡片头=基础 AIR（名称/版本/模态/部位 + N 个模型，可折叠），卡片内为该 AIR 的模型表（6 列）；筛选/搜索时强制展开 -->
 <!-- 原型版本 V3.107（2026-12-23）：① 编辑模型锁定已选基础 AIR；② 新增状态「待测试」：创建流程 1/2/3 步退出自动存草稿（草稿不可测试），点「保存模型」→ 待测试可测试；③ 测试进行中模型不可编辑（busy 锁） -->
@@ -1013,6 +1014,7 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 .pob-row{display:flex;align-items:center;gap:9px;padding:8px 12px;font-size:12.5px;color:#2B3A55;cursor:pointer;border-bottom:1px solid #F1F6FD}
 .pob-row:last-child{border-bottom:0}
 .pob-row:hover{background:#F1F8FF}
+.pob-tip{padding:8px 12px;font-size:12px;color:#8A94A6;border-bottom:1px dashed #E8ECF3}
 .pob-row.dis{color:#B3BFD2;background:#FAFBFE;cursor:not-allowed}
 .pob-row.dis:hover{background:#FAFBFE}
 .pob-row .chk{flex:0 0 16px;width:16px;height:16px;border-radius:3px;border:1px solid #C9CDD4;background:#fff;display:inline-block;position:relative;box-sizing:border-box}
@@ -3843,28 +3845,35 @@ function nmPubOrgPaint(){
   const q = String(NM.pubOrgQ || '').trim();
   const taken = all ? {} : nmAirOrgsTaken(m, NM.pubOrgIdx);
   const takenCnt = Object.keys(taken).length;
-  /* 左：待开通机构（不在已开通集合中，且未被同基础 AIR 其他模型占用） */
-  let left = all ? [] : NM_ORGS.filter(n => sel.indexOf(n) < 0 && !taken[n]);
+  /* 左：待开通机构（不在本模型已开通集合中）；被同 AIR 其他已发布模型占用的 → 置灰不可选 */
+  let left = all ? [] : NM_ORGS.filter(n => sel.indexOf(n) < 0);
   if(q) left = left.filter(n => n.indexOf(q) >= 0);
+  const selectable = left.filter(n => !taken[n]);            /* 可选（未被占用） */
   const leftSel = NM.pubOrgLeftSel || [];
   const lrows = left.slice(0, 90).map(n => {
-    const on = leftSel.indexOf(n) >= 0;
-    return '<div class="pob-row' + ((view || all) ? ' dis' : '') + '"'
-      + ((view || all) ? '' : ' onmousedown="nmPubOrgPickLeft(\'' + n + '\')"')
-      + '><span class="chk' + (on ? ' on' : '') + '"></span><span class="pob-org">' + nmEsc(n) + '</span></div>';
+    const tk = taken[n];
+    const on = !tk && leftSel.indexOf(n) >= 0;
+    const dis = view || all || !!tk;
+    return '<div class="pob-row' + (dis ? ' dis' : '') + '"'
+      + (tk ? ' title="已被 ' + nmEsc(tk) + ' 使用，同一基础 AIR 下不可重复开通"' : '')
+      + (dis ? '' : ' onmousedown="nmPubOrgPickLeft(\'' + n + '\')"')
+      + '><span class="chk' + (on ? ' on' : '') + '"></span><span class="pob-org">' + nmEsc(n) + '</span>'
+      + (tk ? '<span class="pob-tag" style="color:#8AA0C8">已被占用</span>' : '') + '</div>';
   }).join('');
-  const allOn = left.length > 0 && left.every(n => leftSel.indexOf(n) >= 0);
-  const someOn = left.some(n => leftSel.indexOf(n) >= 0);
-  const allRow = (!view && !all && left.length)
+  const allOn = selectable.length > 0 && selectable.every(n => leftSel.indexOf(n) >= 0);
+  const someOn = selectable.some(n => leftSel.indexOf(n) >= 0);
+  const allRow = (!view && !all && selectable.length)
     ? '<div class="pob-row xfer-all" onmousedown="nmPubOrgToggleAll()">'
       + '<span class="chk' + (allOn ? ' on' : (someOn ? ' half' : '')) + '"></span>'
-      + '<span class="pob-org">全选</span><span class="pob-tag" style="color:#8AA0C8">当前 ' + left.length + ' 家</span></div>'
+      + '<span class="pob-org">全选</span><span class="pob-tag" style="color:#8AA0C8">当前 ' + selectable.length + ' 家</span></div>'
     : '';
-  document.getElementById('pubOrgSug').innerHTML = (allRow + lrows) || '<div class="sug-empty">'
+  const tipRow = (!view && !all && selectable.length === 0 && left.length > 0 && takenCnt > 0)
+    ? '<div class="pob-tip">其余机构已被同基础 AIR 的其他模型占用</div>' : '';
+  document.getElementById('pubOrgSug').innerHTML = (tipRow + allRow + lrows) || '<div class="sug-empty">'
     + (all ? '已对全部机构开通'
         : (q ? ('未找到匹配「' + nmEsc(q) + '」的机构')
-        : (takenCnt > 0 ? '其余机构已被同基础 AIR 的其他模型占用' : '无可开通机构'))) + '</div>';
-  document.getElementById('pubOrgCnt').textContent = left.length + ' 家';
+        : '无可开通机构')) + '</div>';
+  document.getElementById('pubOrgCnt').textContent = selectable.length + ' 家';
   /* 右：使用机构（已开通） */
   const rightSel = NM.pubOrgRightSel || [];
   const rq = String(NM.pubOrgRQ || '').trim();
@@ -3911,6 +3920,8 @@ function nmPubOrgToggleAll(){
 }
 function nmPubOrgPickLeft(n){
   if(NM.pubOrgView || NM.pubOrgAll) return;
+  const tk = nmAirOrgsTaken(nmModels()[NM.pubOrgIdx] || {}, NM.pubOrgIdx);
+  if(tk[n]) return;   /* V3.110 已被同基础 AIR 其他模型占用的机构不可勾选 */
   const s = NM.pubOrgLeftSel = NM.pubOrgLeftSel || [];
   const i = s.indexOf(n);
   if(i >= 0) s.splice(i, 1); else s.push(n);
