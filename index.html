@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.108（2026-12-24）：模型列表改为「一个基础 AIR 一张卡片」——卡片头=基础 AIR（名称/版本/模态/部位 + N 个模型，可折叠），卡片内为该 AIR 的模型表（6 列）；筛选/搜索时强制展开 -->
 <!-- 原型版本 V3.107（2026-12-23）：① 编辑模型锁定已选基础 AIR；② 新增状态「待测试」：创建流程 1/2/3 步退出自动存草稿（草稿不可测试），点「保存模型」→ 待测试可测试；③ 测试进行中模型不可编辑（busy 锁） -->
 <!-- 原型版本 V3.106（2026-12-23）：终止测试也生成测试记录（结果=无结果；记录保留于测试记录列表，可查看结果页但无对照输出） -->
 <!-- 原型版本 V3.105（2026-12-23）：版本号按基础 AIR 自动生成（同 AIR 下已发布/已停用模型最大版本 +0.1，首版 V1.0），基本信息只读展示、不可手输 -->
@@ -1090,6 +1091,19 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 .xfer-link:hover{text-decoration:underline}
 .airrow.lock{opacity:.45;cursor:not-allowed}
 .airrow.lock:hover{background:transparent}
+
+/* ===== V3.108 模型列表：一个基础 AIR 一张卡片 ===== */
+.aircard{margin-bottom:14px;overflow:hidden}
+.airhead{display:flex;align-items:center;gap:8px;padding:11px 16px;background:#F5F9FF;cursor:pointer;user-select:none}
+.airhead:hover{background:#EDF4FF}
+.airch-lab{font-size:11px;color:#7A8CA8;background:#fff;border:1px solid #DCE7F7;border-radius:4px;padding:1px 6px}
+.airch-nm{font-size:14.5px;font-weight:700;color:#1F3C88;letter-spacing:.2px}
+.airch-tag{font-size:11.5px;color:#5B7398;background:#fff;border:1px solid #E1EAF7;border-radius:4px;padding:1px 6px;font-family:ui-monospace,Consolas,monospace}
+.airch-r{margin-left:auto;display:flex;align-items:center;gap:10px}
+.airch-cnt{font-size:12px;color:#8AA0C8}
+.airch-fold{font-size:12px;color:#8AA0C8;display:inline-block;transition:transform .15s}
+.aircard.fold .airch-fold{transform:rotate(-90deg)}
+.aircard .tbl-wrap table.tb thead th{background:#FAFBFD;color:#7E8FA8;font-weight:600;font-size:12px;padding:9px 12px;border-bottom:1px solid #E8F0FA}
 </style>
 
 </head>
@@ -4002,6 +4016,34 @@ function nmModQ(v){
   const h = document.getElementById('modTbHost'); if(h) h.innerHTML = nmModelTbHtml();
   const c = document.getElementById('modCnt'); if(c) c.textContent = nmModCntText();
 }
+function nmModelRowHtml(m, i){
+  const ver = nmModelVer(m);
+  const st = m.status || '草稿';
+  const stCls = st==='已发布' ? 'green' : (st==='待发布' ? 'orange' : (st==='待测试' ? 'blue' : 'gray'));
+  const inUse = nmModelInUse(m);
+  const isDraft = (st === '草稿');
+  const busy = !!m.busy;
+  return '<tr>'
+    + '<td><b>' + nmEsc(m.name) + '</b>' + ((NM.editId===i && NM.mode==='edit') ? ' <span class="tag blue">编辑中</span>' : '') + (busy ? ' <span class="tag blue">测试中</span>' : '') + '</td>'
+    + '<td><b class="modver">' + nmEsc(ver) + '</b></td>'
+    + '<td><span class="tag ' + stCls + '">' + nmEsc(st) + '</span></td>'
+    + '<td><div class="tb-desc" title="' + nmEsc(m.desc||'') + '">' + nmEsc(m.desc||'—') + '</div></td>'
+    + '<td class="mut" style="font-size:12px">' + nmEsc(m.at||'—') + '</td>'
+    + '<td style="white-space:nowrap;text-align:right">'
+    +   '<button class="btn linkbtn' + ((inUse || isDraft) ? ' dis' : '') + '"' + (isDraft ? ' title="草稿（未完成创建），保存模型后才可测试"' : (inUse ? ' title="已有机构在使用，需先停用"' : '')) + ' onclick="nmTestOpen(' + i + ')">测试</button>'
+    +   '<button class="btn linkbtn' + (st !== '已发布' ? ' dis' : '') + '"' + (st !== '已发布' ? ' title="仅测试通过并发布的模型可开通机构"' : '') + ' onclick="nmPubOrgOpen(' + i + ')">开通</button>'
+    +   '<button class="btn linkbtn' + ((inUse || busy) ? ' dis' : '') + '"' + (busy ? ' title="模型测试进行中，暂不可编辑"' : (inUse ? ' title="已有机构在使用，需先停用"' : '')) + ' onclick="nmEditModel(' + i + ')">编辑</button>'
+    +   (st === '已停用'
+          ? '<button class="btn linkbtn" onclick="nmEnableModel(' + i + ')">启用</button>'
+          : (st === '已发布' ? '<button class="btn linkbtn" onclick="nmDisableModel(' + i + ')">停用</button>' : ''))
+    +   '<button class="btn linkbtn danger" onclick="nmDelModel(' + i + ')">删除</button>'
+    + '</td></tr>';
+}
+function nmAirFold(k){
+  if(!NM.fold) NM.fold = {};
+  NM.fold[k] = !NM.fold[k];
+  nmModRefresh();
+}
 function nmModelTbHtml(){
   const filtered = nmModFiltered();
   const size = 10, total = filtered.length;
@@ -4009,42 +4051,32 @@ function nmModelTbHtml(){
   let cur = Number(NM.modPage || 1); if(cur < 1) cur = 1; if(cur > pages) cur = pages;
   NM.modPage = cur;
   const slice = filtered.slice((cur-1)*size, cur*size);
-  /* 按基础 AIR 分组（AIRS 顺序优先） */
+  /* 按基础 AIR 分卡（AIRS 顺序优先） */
   const gs = [], gi = {};
   slice.forEach(x=>{ const k = x.m.air || '—'; if(!gi[k]){ gi[k] = {air:k, rows:[]}; gs.push(gi[k]); } gi[k].rows.push(x); });
   const airIdx = k => { const i = AIRS.findIndex(a=>a.name === k); return i < 0 ? 999 : i; };
   gs.sort((x,y)=>airIdx(x.air) - airIdx(y.air));
-  const rows = gs.map(g=>{
+  const forcedOpen = !!String(NM.modQ||'').trim() || ((NM.modAir||'全部') !== '全部');
+  const foldMap = NM.fold || {};
+  const cards = gs.map(g=>{
+    const a = AIRS.find(x=>x.name === g.air) || {};
     const cntAll = filtered.filter(x=>(x.m.air || '—') === g.air).length;
-    const head = '<tr class="modgrp"><td colspan="6"><span class="mg-air">基础 AIR：' + nmEsc(g.air) + '</span>'
-      + '<span class="mg-cnt">' + cntAll + ' 个模型</span></td></tr>';
-    const trs = g.rows.map(({m,i})=>{
-      const ver = nmModelVer(m);
-      const st = m.status || '草稿';
-      const stCls = st==='已发布' ? 'green' : (st==='待发布' ? 'orange' : (st==='待测试' ? 'blue' : 'gray'));
-      const inUse = nmModelInUse(m);
-      const isDraft = (st === '草稿');
-      const busy = !!m.busy;
-      return '<tr>'
-        + '<td><b>' + nmEsc(m.name) + '</b>' + ((NM.editId===i && NM.mode==='edit') ? ' <span class="tag blue">编辑中</span>' : '') + (busy ? ' <span class="tag blue">测试中</span>' : '') + '</td>'
-        + '<td><b class="modver">' + nmEsc(ver) + '</b></td>'
-        + '<td><span class="tag ' + stCls + '">' + nmEsc(st) + '</span></td>'
-        + '<td><div class="tb-desc" title="' + nmEsc(m.desc||'') + '">' + nmEsc(m.desc||'—') + '</div></td>'
-        + '<td class="mut" style="font-size:12px">' + nmEsc(m.at||'—') + '</td>'
-        + '<td style="white-space:nowrap;text-align:right">'
-        +   '<button class="btn linkbtn' + ((inUse || isDraft) ? ' dis' : '') + '"' + (isDraft ? ' title="草稿（未完成创建），保存模型后才可测试"' : (inUse ? ' title="已有机构在使用，需先停用"' : '')) + ' onclick="nmTestOpen(' + i + ')">测试</button>'
-        +   '<button class="btn linkbtn' + (st !== '已发布' ? ' dis' : '') + '"' + (st !== '已发布' ? ' title="仅测试通过并发布的模型可开通机构"' : '') + ' onclick="nmPubOrgOpen(' + i + ')">开通</button>'
-        +   '<button class="btn linkbtn' + ((inUse || busy) ? ' dis' : '') + '"' + (busy ? ' title="模型测试进行中，暂不可编辑"' : (inUse ? ' title="已有机构在使用，需先停用"' : '')) + ' onclick="nmEditModel(' + i + ')">编辑</button>'
-        +   (st === '已停用'
-              ? '<button class="btn linkbtn" onclick="nmEnableModel(' + i + ')">启用</button>'
-              : (st === '已发布' ? '<button class="btn linkbtn" onclick="nmDisableModel(' + i + ')">停用</button>' : ''))
-        +   '<button class="btn linkbtn danger" onclick="nmDelModel(' + i + ')">删除</button>'
-        + '</td></tr>';
-    }).join('');
-    return head + trs;
-  }).join('');
-  const body = total ? rows : '<tr><td colspan="6" class="modempty">'
-      + (nmModels().length ? '没有符合条件的模型，试试调整筛选条件' : '还没有模型，点右上「＋ 新建模型」开始创建') + '</td></tr>';
+    const folded = !forcedOpen && !!foldMap[g.air];
+    const tags = [a.ver, a.modal, a.part].filter(Boolean)
+      .map(t=>'<span class="airch-tag">' + nmEsc(t) + '</span>').join('');
+    const head = '<div class="airhead" onclick="nmAirFold(\'' + g.air + '\')">'
+      + '<span class="airch-lab">基础 AIR</span>'
+      + '<span class="airch-nm">' + nmEsc(g.air) + '</span>' + tags
+      + '<span class="airch-r"><span class="airch-cnt">' + cntAll + ' 个模型</span>'
+      + '<span class="airch-fold">▾</span></span></div>';
+    const body = folded ? '' : ('<div class="tbl-wrap"><table class="tb"><thead><tr>'
+      + '<th style="min-width:190px">模型名称</th><th style="width:86px">版本</th><th style="width:86px">状态</th>'
+      + '<th>模型说明</th><th style="width:140px">更新时间</th><th style="width:210px;text-align:right">操作</th>'
+      + '</tr></thead><tbody>' + g.rows.map(({m,i})=>nmModelRowHtml(m,i)).join('') + '</tbody></table></div>');
+    return '<div class="card aircard' + (folded ? ' fold' : '') + '" data-air="' + nmEsc(g.air) + '">' + head + '\n' + body + '</div>';
+  }).join('\n');
+  const body = total ? cards : '<div class="card"><div class="modempty">'
+      + (nmModels().length ? '没有符合条件的模型，试试调整筛选条件' : '还没有模型，点右上「＋ 新建模型」开始创建') + '</div></div>';
   const pager = total > size ? (() => {
     const nums = [];
     for(let i=1;i<=pages;i++) nums.push('<button class="pgbtn' + (i===cur?' on':'') + '" onclick="nmModelsPage(' + i + ')">' + i + '</button>');
@@ -4055,17 +4087,9 @@ function nmModelTbHtml(){
       + '<button class="btn sm" ' + (cur===pages?'disabled':'') + ' onclick="nmModelsPage(' + (cur+1) + ')">下一页</button>'
       + '</div>';
   })() : '';
-  return `<div class="tbl-wrap"><table class="tb">
-      <thead><tr>
-        <th style="min-width:190px">模型名称</th><th style="width:86px">版本</th><th style="width:86px">状态</th>
-        <th>模型说明</th><th style="width:140px">更新时间</th>
-        <th style="width:210px;text-align:right">操作</th>
-      </tr></thead>
-      <tbody>${body}</tbody></table>
-      ${pager}</div>`;
+  return body + pager;
 }
 function nmModelListCard(){
-  const all = nmModels();
   const airNames = AIRS.map(a=>a.name);
   const cur = NM.modAir || '全部';
   const opts = ['全部'].concat(airNames).map(n=>
@@ -4077,8 +4101,8 @@ function nmModelListCard(){
       <input id="modQ" class="inp mb-q" placeholder="搜索模型名称 / 编码" value="${nmEsc(NM.modQ||'')}" oninput="nmModQ(this.value)">
       <span class="modcnt" id="modCnt">${nmModCntText()}</span>
     </div>
-    <div id="modTbHost">${nmModelTbHtml()}</div>
-  </div>`;
+  </div>
+  <div id="modTbHost">${nmModelTbHtml()}</div>`;
 }
 /* ===== V3.58 发布范围与版本撤回 ===== */
 /* V3.82 发布范围 · 指定机构：140+ 家机构，搜索 + 已选标签 + 候选下拉 */
