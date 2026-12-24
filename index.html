@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- 原型版本 V3.107（2026-12-23）：删除门禁 —— 模型仍有使用机构时不可删除，弹窗列出使用机构并引导去「开通管理」停用；使用机构数为 0 才可删除（全部机构开通视为 140 家在用） -->
+<!-- 原型版本 V3.107（2026-12-23）：① 编辑模型锁定已选基础 AIR；② 新增状态「待测试」：创建流程 1/2/3 步退出自动存草稿（草稿不可测试），点「保存模型」→ 待测试可测试；③ 测试进行中模型不可编辑（busy 锁） -->
 <!-- 原型版本 V3.106（2026-12-23）：终止测试也生成测试记录（结果=无结果；记录保留于测试记录列表，可查看结果页但无对照输出） -->
 <!-- 原型版本 V3.105（2026-12-23）：版本号按基础 AIR 自动生成（同 AIR 下已发布/已停用模型最大版本 +0.1，首版 V1.0），基本信息只读展示、不可手输 -->
 <!-- 原型版本 V3.104（2026-12-23）：流程测试增加「测试通过并发布」：测试通过=待发布（草稿待发布），点「测试通过并发布」才变已发布；直接返回=待发布 -->
@@ -1088,6 +1088,8 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 .xfer-all{background:#F8FBFF;font-weight:600}
 .xfer-link{margin-left:10px;font-weight:400;font-size:12px;color:#C0392B;cursor:pointer}
 .xfer-link:hover{text-decoration:underline}
+.airrow.lock{opacity:.45;cursor:not-allowed}
+.airrow.lock:hover{background:transparent}
 </style>
 
 </head>
@@ -1340,24 +1342,6 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 </div>
 
 
-<!-- V3.107 删除门禁：使用机构数为 0 才可删除 -->
-<div class="modal-mask" id="mkDelBlock" onclick="if(event.target===this)nmDelBlockClose()">
-  <div class="modal" style="width:540px;max-width:92vw">
-    <div class="mh" style="display:flex;align-items:center">
-      <span>无法删除模型</span>
-      <span onclick="nmDelBlockClose()" style="margin-left:auto;cursor:pointer;color:#8AA0C8;font-weight:400;font-size:18px;line-height:1">×</span>
-    </div>
-    <div class="mb">
-      <div id="delBlockTxt" style="line-height:1.9;font-size:13.5px"></div>
-      <div style="margin:10px 0 4px;font-size:12.5px;color:#6B7890">使用机构（需先停用）</div>
-      <div id="delBlockList" style="max-height:216px;overflow:auto;border:1px solid #E6EBF5;border-radius:6px;padding:4px 10px;background:#FAFBFE;font-size:13px"></div>
-    </div>
-    <div class="mf">
-      <button class="btn" onclick="nmDelBlockClose()">关闭</button>
-      <button class="btn pri" onclick="nmDelBlockGo()">去停用机构</button>
-    </div>
-  </div>
-</div>
 <!-- V3.86 模型列表 · 发布：选择机构（已发布机构不可选） -->
 <div class="modal-mask" id="mkPubOrg" onclick="if(event.target===this)nmPubOrgClose()">
   <div class="modal xfer-modal">
@@ -3134,16 +3118,35 @@ function nmSaveModel(){
     const m0 = nmModels()[NM.editId];
     if(m0){ m0.name=NM.name; m0.desc=NM.desc; m0.cfg=cfg; m0.at=nmNow();
             m0.air=airName; m0.sel=NM.sel.length; m0.fields=rowsOn;
-            if(m0.status!=='已发布') m0.status='草稿'; }
+            m0.status='待测试'; }
   } else {
     NM.models.push({name:NM.name, code:NM.code, ver:nmNextVerForAir(airName), desc:NM.desc, cfg:cfg,
-      air:airName, sel:NM.sel.length, fields:rowsOn, range:range, status:'草稿', at:nmNow()});
+      air:airName, sel:NM.sel.length, fields:rowsOn, range:range, status:'待测试', at:nmNow()});
     NM.mode='edit'; NM.editId=NM.models.length-1; NM.editVer='';
   }
   NM.step = 0;
-  toast('保存成功');
+  toast('保存成功，模型状态：待测试（可以开始测试）');
   goView('models');
   renderModels();
+}
+/* V3.107 退出创建：新建态未点「保存模型」而直接返回 → 自动存为草稿（草稿不可测试） */
+function nmExitCreate(){
+  if(NM.testing != null){ NM.testing = null; goView('models'); renderModels(); return; }
+  if(NM.mode === 'new'){
+    const hasAny = String(NM.name||'').trim() || NM.airId || (NM.sel||[]).length;
+    if(hasAny){
+      if(!String(NM.code||'').trim()) NM.code = nmGenCode();
+      const airName = (nmAir()||{}).name || '—';
+      const range = ((NM.pubScope||'all')==='all' && !(NM.pubSel||[]).length) ? '全部机构' : nmScopeText();
+      NM.models.push({name:(String(NM.name||'').trim() || ('未命名模型 ' + (NM.models.length+1))),
+        code:NM.code, ver:nmNextVerForAir(airName), desc:NM.desc, cfg:nmSnapshot(),
+        air:airName, sel:(NM.sel||[]).length, fields:nmRows().filter(r=>r.on).length,
+        range:range, status:'草稿', at:nmNow()});
+      toast('已保存为草稿（未完成创建，暂不可测试）');
+      goView('models'); renderModels(); return;
+    }
+  }
+  goView('models'); renderModels();
 }
 function nmNextStep(){
   const m = nmGateMsg(NM.step);
@@ -3160,6 +3163,7 @@ function nmPrevStep(){ if(NM.step>0){ NM.step--; renderNewModel(); } }
 function nmGo(i){ const t=Math.max(0,Math.min(NM_STEPS.length-1,i)); if(t>=2 && !NM.airId){ toast('请先选择基础 AIR 作为报告基底'); NM.step=1; renderNewModel(); return; } NM.step=t; renderNewModel(); }
 function nmSetAir(id){
   if(NM.airId===id) return;
+  if(NM.mode==='edit' && NM.airId){ toast('编辑模型时不可更改已选择的基础 AIR'); return; }
   NM.airId=id; NM.pick={}; NM.slot={}; NM.prio={}; NM.ran=false; NM.caseId=null;
   NM.sec={findings:[],impression:[]}; NM.editing=null; NM.exSeq=0;
   NM.para={findings:null,impression:null}; NM.paraOpen={findings:0,impression:0}; NM.paraBuf=null;
@@ -3203,13 +3207,16 @@ function nmRun(){
   if(!NM.caseId){ toast('请先选择一条影像'); return; }
   const c=nmCases().find(x=>x.id===NM.caseId);
   if(c && nmMatch(c).length){ toast('该影像不满足基础 AIR 的数据需求：'+nmMatch(c)[0]); return; }
-  NM.running=true; NM.ran=false; renderNewModel();
+  NM.running=true; NM.ran=false;
+  { const mb = nmModels()[NM.testing]; if(mb) mb.busy = true; }
+  renderNewModel();
   if(NM._runTimer) clearTimeout(NM._runTimer);
   NM._runTimer = setTimeout(()=>{ NM._runTimer=null; nmFinishTest(false); }, 900);
 }
 function nmAbortTest(){
   if(NM._runTimer){ clearTimeout(NM._runTimer); NM._runTimer=null; }
   NM.running=false; NM.ran=false;
+  { const mb = nmModels()[NM.testing]; if(mb) mb.busy = false; }
   /* 终止测试：产生一条测试记录，结果为「无结果」（不产出拼接输出） */
   nmPushTestLog('无结果');
   renderNewModel();
@@ -3248,6 +3255,7 @@ function nmPushTestLog(result){
 }
 function nmFinishTest(byTimer){
   NM.running=false; NM.ran=true;
+  { const mb = nmModels()[NM.testing]; if(mb) mb.busy = false; }
   const passed = nmTestPassed();
   nmPushTestLog(passed ? '通过' : '未通过');
   const m = nmModels()[NM.testing];
@@ -3257,7 +3265,7 @@ function nmFinishTest(byTimer){
       m.at = nmNow();
       m.fields = nmRows().filter(r=>r.on).length;
     } else {
-      if(m.status === '待发布') m.status = '草稿';
+      if(m.status === '待发布') m.status = '待测试';
     }
   }
   renderNewModel();
@@ -3634,8 +3642,8 @@ function nmModels(){
       sel:['P03'], fields:2, status:'已停用', range:'只发布，不选机构', at:'2026-12-12 10:30',
       desc:'颅脑 CT 平扫：整合脑梗灶体积（已停用，待升级后重新发布）', logs:[L3]}));
     NM.models.push(mk({name:'颅脑 MRI 增强版（脑肿瘤）', code:'MIIA-AIR-261201-001', ver:'—', air:'颅脑核磁 AIR', airId:'AIR03',
-      sel:['P01'], fields:2, status:'草稿', range:'', at:'2026-12-22 09:15',
-      desc:'颅脑 MRI：整合肿瘤位置与强化特征（草稿，未测试）', logs:[]}));
+      sel:['P01'], fields:2, status:'待测试', range:'', at:'2026-12-22 09:15',
+      desc:'颅脑 MRI：整合肿瘤位置与强化特征（已保存，待测试）', logs:[]}));
     NM.models.push(mk({name:'膝关节 AIR 增强版（骨赘）', code:'MIIA-AIR-261205-001', ver:'V1.0', air:'膝关节 CT AIR', airId:'AIR04',
       sel:['P02'], fields:2, status:'已发布', range:'机构：上饶市人民医院', at:'2026-12-15 16:45',
       desc:'膝关节 CT：整合骨赘分级与关节间隙描述', logs:[]}));
@@ -3714,6 +3722,7 @@ function nmEnableModel(idx){
 }
 function nmTestOpen(idx){
   const m = nmModels()[idx]; if(!m) return;
+  if(m.status === '草稿'){ toast('该模型为草稿（未完成创建），请先「编辑」并点击「保存模型」后再测试'); return; }
   if(nmModelInUse(m)){ toast('该模型已有机构在使用，需先「停用」后才能重新测试'); return; }
   NM.mode = 'edit'; NM.editId = idx; NM.editVer = m.ver || '';
   NM.name = m.name; NM.code = m.code;
@@ -3723,6 +3732,8 @@ function nmTestOpen(idx){
   renderNewModel();
 }
 function nmTestClose(){
+  if(NM._runTimer){ clearTimeout(NM._runTimer); NM._runTimer=null; NM.running=false; }
+  if(NM.testing != null){ const mb = nmModels()[NM.testing]; if(mb) mb.busy = false; }
   NM.testing = null;
   NM.testLogView = null;
   const pn = document.getElementById('pg-newmodel');
@@ -3732,6 +3743,7 @@ function nmTestClose(){
 }
 function nmEditModel(i){
   const m = nmModels()[i]; if(!m) return;
+  if(m.busy){ toast('模型测试进行中，暂不可编辑'); return; }
   if(nmModelInUse(m)){ toast('该模型已有机构在使用，需先「停用」后才能编辑升级'); return; }
   NM.mode = 'edit'; NM.editId = i; NM.editVer = m.ver || '';
   NM.name = m.name; NM.code = m.code;
@@ -3749,39 +3761,8 @@ function nmCopyModel(i){
   goView('newmodel');
   toast('已复制为新建模型（编码将在下一步生成）');
 }
-/* ===== V3.107 删除门禁：使用机构数为 0 才可删除 ===== */
-function nmDelBlockState(m){
-  const orgs = nmModelOrgList(m);
-  const all = !!(m && m.range === '全部机构');
-  if(all) return { all:true, orgs: NM_ORGS.slice(), n: NM_ORGS.length };
-  return { all:false, orgs: orgs, n: orgs.length };
-}
-function nmDelBlockOpen(i){
-  const m = nmModels()[i]; if(!m) return;
-  const st = nmDelBlockState(m);
-  NM.delBlockIdx = i;
-  document.getElementById('delBlockTxt').innerHTML =
-    '模型「<b>' + nmEsc(m.name) + '</b>」当前仍有 <b style="color:#D9480F">' + st.n + '</b> 家机构在使用'
-    + (st.all ? '（已对「全部机构」开通）' : '')
-    + '，使用机构数不为 0，不能删除。'
-    + '<div style="color:#6B7890;font-size:12.5px;margin-top:6px">删除前需先对使用机构进行停用：在「开通管理」中取消全部使用机构，待使用机构数为 0 后再删除。</div>';
-  document.getElementById('delBlockList').innerHTML = st.orgs.slice(0, 200).map(function(n, k){
-    return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed #EDF1F8">'
-      + '<span>' + (k + 1) + '. ' + nmEsc(n) + '</span>'
-      + '<span style="color:#8A93A5;font-size:12px">使用中</span></div>';
-  }).join('') + (st.n > 200 ? '<div style="color:#8A93A5;font-size:12px;padding:4px 0">… 共 ' + st.n + ' 家</div>' : '');
-  document.getElementById('mkDelBlock').classList.add('show');
-}
-function nmDelBlockClose(){ document.getElementById('mkDelBlock').classList.remove('show'); }
-function nmDelBlockGo(){
-  const i = NM.delBlockIdx;
-  nmDelBlockClose();
-  if(i != null) nmPubOrgOpen(i, false);
-}
 function nmDelModel(i){
   const m = nmModels()[i]; if(!m) return;
-  const st = nmDelBlockState(m);
-  if(st.n > 0){ nmDelBlockOpen(i); return; }
   if(!confirm('删除模型「' + m.name + ' ' + (m.ver||'') + '」？删除后不可恢复。')) return;
   NM.models.splice(i, 1);
   if(NM.editId === i){ NM.mode = 'new'; NM.editId = null; NM.editVer = ''; }
@@ -4040,18 +4021,20 @@ function nmModelTbHtml(){
     const trs = g.rows.map(({m,i})=>{
       const ver = nmModelVer(m);
       const st = m.status || '草稿';
-      const stCls = st==='已发布' ? 'green' : (st==='待发布' ? 'orange' : 'gray');
+      const stCls = st==='已发布' ? 'green' : (st==='待发布' ? 'orange' : (st==='待测试' ? 'blue' : 'gray'));
       const inUse = nmModelInUse(m);
+      const isDraft = (st === '草稿');
+      const busy = !!m.busy;
       return '<tr>'
-        + '<td><b>' + nmEsc(m.name) + '</b>' + ((NM.editId===i && NM.mode==='edit') ? ' <span class="tag blue">编辑中</span>' : '') + '</td>'
+        + '<td><b>' + nmEsc(m.name) + '</b>' + ((NM.editId===i && NM.mode==='edit') ? ' <span class="tag blue">编辑中</span>' : '') + (busy ? ' <span class="tag blue">测试中</span>' : '') + '</td>'
         + '<td><b class="modver">' + nmEsc(ver) + '</b></td>'
         + '<td><span class="tag ' + stCls + '">' + nmEsc(st) + '</span></td>'
         + '<td><div class="tb-desc" title="' + nmEsc(m.desc||'') + '">' + nmEsc(m.desc||'—') + '</div></td>'
         + '<td class="mut" style="font-size:12px">' + nmEsc(m.at||'—') + '</td>'
         + '<td style="white-space:nowrap;text-align:right">'
-        +   '<button class="btn linkbtn' + (inUse ? ' dis' : '') + '"' + (inUse ? ' title="已有机构在使用，需先停用"' : '') + ' onclick="nmTestOpen(' + i + ')">测试</button>'
+        +   '<button class="btn linkbtn' + ((inUse || isDraft) ? ' dis' : '') + '"' + (isDraft ? ' title="草稿（未完成创建），保存模型后才可测试"' : (inUse ? ' title="已有机构在使用，需先停用"' : '')) + ' onclick="nmTestOpen(' + i + ')">测试</button>'
         +   '<button class="btn linkbtn' + (st !== '已发布' ? ' dis' : '') + '"' + (st !== '已发布' ? ' title="仅测试通过并发布的模型可开通机构"' : '') + ' onclick="nmPubOrgOpen(' + i + ')">开通</button>'
-        +   '<button class="btn linkbtn' + (inUse ? ' dis' : '') + '"' + (inUse ? ' title="已有机构在使用，需先停用"' : '') + ' onclick="nmEditModel(' + i + ')">编辑</button>'
+        +   '<button class="btn linkbtn' + ((inUse || busy) ? ' dis' : '') + '"' + (busy ? ' title="模型测试进行中，暂不可编辑"' : (inUse ? ' title="已有机构在使用，需先停用"' : '')) + ' onclick="nmEditModel(' + i + ')">编辑</button>'
         +   (st === '已停用'
               ? '<button class="btn linkbtn" onclick="nmEnableModel(' + i + ')">启用</button>'
               : (st === '已发布' ? '<button class="btn linkbtn" onclick="nmDisableModel(' + i + ')">停用</button>' : ''))
@@ -4986,9 +4969,11 @@ function nmStepBody(){
   if(NM.step===1){
     const trs=AIRS.map(x=>{
       const onSel = NM.airId===x.id;
-      return `<tr class="airrow${onSel?' on':''}" onclick="nmSetAir('${x.id}')">
+      const locked = (NM.mode==='edit' && !!NM.airId);
+      const lockCls = (locked && !onSel) ? ' lock' : '';
+      return `<tr class="airrow${onSel?' on':''}${lockCls}"${locked && !onSel ? ' title="编辑模型时不可更改基础 AIR"' : ''} onclick="nmSetAir('${x.id}')">
         <td style="width:46px"><span class="radio${onSel?' on':''}"></span></td>
-        <td><b>${x.name}</b></td>
+        <td><b>${x.name}</b>${(NM.mode==='edit' && NM.airId===x.id) ? ' <span class="tag gray">已锁定</span>' : ''}</td>
         <td>${x.ver}</td>
         <td>${x.modal}</td>
         <td>${x.part}</td>
@@ -5147,7 +5132,7 @@ function renderNewModel(){
   const a=nmAir(), rows=nmRows(), on=rows.filter(r=>r.on), conf=nmConflicts(), st=nmEditStat();
   if(NM.step>=3) nmSyncSections();
   let h=`<div class="ph"><h2>🧬 ${NM.mode==='edit' ? '编辑模型' : '创建模型'}${NM.mode==='edit' && NM.editVer ? ' · '+NM.editVer : ''}</h2>
-      <div class="r"><button class="btn sm" onclick="goView('models')">← 返回列表</button></div></div>
+      <div class="r"><button class="btn sm" onclick="nmExitCreate()">← 返回列表</button></div></div>
     <div class="card" style="margin-bottom:14px"><div class="cb" style="padding:12px 18px">
       <div class="nmsteps">${NM_STEPS.map((s,i)=>{
         const lock = (NM.mode!=='edit') && i>NM.step+1;
