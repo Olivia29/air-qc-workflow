@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.115（2026-12-30）：① 第一步移除模型编码「⟳ 重新生成」按钮（编码系统自动生成、在当前基础大模型下全局唯一，nmGenCode 按已有模型编码取最大流水 +1）；② 第三/四步强关联——第 ③ 步改动小模型后，第 ④ 步对应卡片标「待同步」，未点「保存并执行」即保存 → 模型自动回退为草稿；执行通过后标记清除；③ 测试进行中禁止编辑（沿用 busy 锁） -->
 <!-- 原型版本 V3.114（2026-12-30）：待发布状态编辑受限——进入编辑直接落在第 ④ 步「模型整合」，步骤 ①②③ 锁定（仅可修改小模型结果与工程规则代码，基础大模型不可变更），不可回退/前进切步；保存模型后回到待测试 -->
 <!-- 原型版本 V3.113（2026-12-30）：① 测试发起简化——测试卡只留「☁ 云导入」按钮，点开即选影像（单选）→ 确认后直接发起测试，去掉已导入影像列表与「流程测试」二次点击；② 发布按钮以最新一条测试结果为可用性依据（通过=可点、未通过/终止/测试中=禁用）；③ 终止按钮只在「测试中」记录上（单条维度）；④ 仅「通过」记录可查看结果，未通过记录不显示入口、悬浮结果标签显示失败原因（终止同样无入口）；⑤ 运行轨迹新增「小模型等待时间」并标注超时跳过 -->
 <!-- 原型版本 V3.112（2026-12-30）：测试记录操作列——「通过」记录显示「查看结果」；「未通过（失败）」记录改为「查看原因」（原因页：概况 + 未通过原因 + 失败小模型原始入参），不再提供「查看结果」 -->
@@ -2723,7 +2724,7 @@ let NM={step:0, name:'胸部 AIR 增强版（联合第三方小模型）', code:
         rules:{}, rerr:{}, moff:{}, rout:{},
         corpusTab:'view', corpusCode:null, corpusOut:null, corpusErr:null, corpusTs:'',
         pubScope:'all', pubSel:[], modPage:1, MAP:null, mapOnlyUn:'', CAPMAP:null, capFilter:'all', capKw:'', smQ:'', smF:{vendor:'',modal:'',part:'',type:''},
-        mode:'new', editId:null, editVer:'', lockEdit:false, showList:true, models:[],
+        mode:'new', editId:null, editVer:'', lockEdit:false, smDirty:{}, showList:true, models:[],
         sec:{findings:[], impression:[]}, editing:null, exSeq:0, uploads:[],
         para:{findings:null, impression:null}, paraOpen:{findings:0, impression:0}, paraBuf:null,
         paraSrc:{findings:0, impression:0},
@@ -2914,19 +2915,18 @@ function nmGenCode(){
   var d = new Date(), p = function(n){ return (n<10?'0':'')+n; };
   var ymd = String(d.getFullYear()).slice(2) + p(d.getMonth()+1) + p(d.getDate());
   var prefix = 'MIIA-AIR-' + ymd + '-';
-  var used = (NM.published||[]).filter(function(x){ return (x.code||'').indexOf(prefix) === 0; }).length;
+  /* V3.115：模型编码自动生成，在当前基础大模型（本模型集合）下全局唯一 → 取已有编码最大流水 +1 */
+  var used = 0;
+  (NM.models || []).forEach(function(x){
+    var c = (x && x.code) || '';
+    if(c.indexOf(prefix) === 0){
+      var n = parseInt(c.slice(prefix.length), 10);
+      if(!isNaN(n) && n > used) used = n;
+    }
+  });
   return prefix + String(used + 1).padStart(3, '0');
 }
-/* 手动重新生成（保留入口）：编码当前为空或需要换流水号时使用 */
-function nmRegenCode(){
-  var prev = NM.code || '', next = nmGenCode();
-  if(next === prev){
-    var m = prev.match(/^(.*-)(\d{3})$/);
-    if(m){ next = m[1] + String(Math.min(999, parseInt(m[2],10) + 1)).padStart(3,'0'); }
-  }
-  NM.code = next; renderNewModel();
-  toast('模型编码已重新生成：' + NM.code);
-}
+
 
 /* ---- 多选下拉（适用检查项目 / 模态）---- */
 function nmMsName(which){ return which==='exam' ? '适用检查项目' : '模态'; }
@@ -3152,18 +3152,23 @@ function nmSaveModel(){
   const rowsOn = nmRows().filter(r=>r.on).length;
   const airName = (nmAir()||{}).name || '—';
   const range = ((NM.pubScope||'all')==='all' && !(NM.pubSel||[]).length) ? '全部机构' : nmScopeText();
+  /* V3.115：第 ③ 步小模型配置变更后，若第 ④ 步对应代码未「保存并执行」同步 → 状态回退为草稿 */
+  const unsynced = Object.keys(NM.smDirty||{}).filter(pid => (NM.sel||[]).indexOf(pid) >= 0);
+  const nextStatus = unsynced.length ? '草稿' : '待测试';
   if(NM.mode==='edit' && NM.editId != null){
     const m0 = nmModels()[NM.editId];
     if(m0){ m0.name=NM.name; m0.desc=NM.desc; m0.cfg=cfg; m0.at=nmNow();
             m0.air=airName; m0.sel=NM.sel.length; m0.fields=rowsOn;
-            m0.status='待测试'; }
+            m0.status=nextStatus; }
   } else {
     NM.models.push({name:NM.name, code:NM.code, ver:nmNextVerForAir(airName), desc:NM.desc, cfg:cfg,
-      air:airName, sel:NM.sel.length, fields:rowsOn, range:range, status:'待测试', at:nmNow()});
+      air:airName, sel:NM.sel.length, fields:rowsOn, range:range, status:nextStatus, at:nmNow()});
     NM.mode='edit'; NM.editId=NM.models.length-1; NM.editVer='';
   }
   NM.step = 0; NM.lockEdit = false;
-  toast('保存成功，模型状态：待测试（可以开始测试）');
+  toast(unsynced.length
+    ? ('第 ③ 步小模型配置已变更，第 ④ 步未同步保存对应代码：模型已回退为草稿（请到第 ④ 步「保存并执行」后重新保存）')
+    : '保存成功，模型状态：待测试（可以开始测试）');
   goView('models');
   renderModels();
 }
@@ -3215,11 +3220,13 @@ function nmSetAir(id){
           : '已清除选择');
 }
 function nmToggle(id){
+  NM.smDirty = NM.smDirty || {};
   const i=NM.sel.indexOf(id);
   if(i>=0){ NM.sel.splice(i,1);
     Object.keys(NM.pick).forEach(k=>{ if(k.indexOf(id+'|')===0) delete NM.pick[k]; });
     Object.keys(NM.slot).forEach(k=>{ if(k.indexOf(id+'|')===0) delete NM.slot[k]; });
-  } else NM.sel.push(id);
+    delete NM.smDirty[id];                        /* 移除的小模型无需同步 */
+  } else { NM.sel.push(id); NM.smDirty[id] = true; }  /* V3.115：第③步新增小模型 → 第④步待同步 */
   NM.ran=false; nmDefaultSplice(); nmSyncSections(); renderNewModel();
 }
 function nmMove(id,d){
@@ -3802,6 +3809,7 @@ function nmSnapshot(){
 }
 function nmLoadCfg(cfg){
   if(!cfg) return;
+  NM.smDirty = {};
   NM.airId = cfg.airId || 'AIR01';
   NM.sel = (cfg.sel||[]).slice();
   NM.pick = {}; (cfg.onKeys||[]).forEach(k => { NM.pick[k] = true; });
@@ -3820,6 +3828,7 @@ function nmNewModel(){
   NM.name = ''; NM.code = ''; NM.desc = '';
   NM.airId = ''; NM.uploads = [];
   NM.sel = []; NM.pick = {}; NM.slot = {}; NM.prio = {};
+  NM.smDirty = {};
   NM.rules = {}; NM.rout = {}; NM.rerr = {}; NM.moff = {};
   NM.corpusCode = null; NM.corpusOut = null; NM.corpusErr = null;
   NM.ran = false; NM.caseId = null; NM.pubScope='all'; NM.pubSel=[];
@@ -4644,6 +4653,7 @@ function nmRunModel(pid){
   NM.rin[pid] = raw;
   NM.rout[pid] = { findings: res.findings, impression: res.impression, err: res.err, ts: new Date().toTimeString().slice(0,8) };
   NM.rerr[pid] = res.err;
+  if(!res.err && NM.smDirty) delete NM.smDirty[pid];   /* 第④步保存并执行成功 → 该小模型已同步 */
   renderNewModel();
   toast(res.err ? ('执行失败：' + res.err) : ('已执行「' + ((nmSmall(pid)||{}).name||pid) + '」'));
 }
@@ -5106,13 +5116,10 @@ function nmStepBody(){
       <div class="nmgrid">
         <div class="pf2"><label>模型名称</label>
           <input class="inp" style="margin-top:0" value="${nmEsc(NM.name||'')}" oninput="NM.name=this.value"></div>
-        <div class="pf2"><label>模型编码 <span class="mreq">系统自动生成</span></label>
-          <div style="display:flex;gap:8px;align-items:center">
-            <input class="inp" id="nmCode" disabled placeholder="自动生成"
-              value="${nmEsc(NM.code||'')}"
-              style="margin-top:0;background:#F2F6FC;color:#3B4E6E;font-family:ui-monospace,Consolas,monospace;letter-spacing:.3px">
-            <button class="btn sm" style="white-space:nowrap" onclick="nmRegenCode()">⟳ 重新生成</button>
-          </div>
+        <div class="pf2"><label>模型编码 <span class="mreq">系统自动生成 · 当前基础大模型下唯一</span></label>
+          <input class="inp" id="nmCode" disabled placeholder="自动生成"
+            value="${nmEsc(NM.code||'')}"
+            style="margin-top:0;background:#F2F6FC;color:#3B4E6E;font-family:ui-monospace,Consolas,monospace;letter-spacing:.3px">
         </div>
         <div class="pf2"><label>版本号 <span class="mreq">按基础 AIR 自动生成</span></label>
           <input class="inp" id="nmVer" disabled placeholder="选择基础 AIR 后自动生成"
@@ -5215,7 +5222,7 @@ function nmStepBody(){
              </div></div>`
         : '';
       return `<div class="card nmrc">
-        <div class="ch"><span class="nmrc-no">④-${i+1}</span><span class="nmrc-nm">${g.name}</span>
+        <div class="ch"><span class="nmrc-no">④-${i+1}</span><span class="nmrc-nm">${g.name}</span>${(NM.smDirty && NM.smDirty[g.pid]) ? '<span class="tag orange" title="第 ③ 步已变更该小模型：需在本卡片点「保存并执行」同步代码后再保存模型">待同步</span>' : ''}
           <span class="r"><button class="btn sm pri" onclick="nmRunModel('${g.pid}')">▶ 保存并执行</button></span></div>
         <div class="cb nmrcb">
           <div class="nmrc2">
