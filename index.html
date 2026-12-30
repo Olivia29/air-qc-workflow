@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.116（2026-12-30）：模型列表改为「卡片内分页」——每个基础 AIR 卡片独立分页（默认每卡 5 条，筛选条可切 5/10/20 条/卡）；卡片头 N 个模型 = 筛选后总数；仅超页时卡内出现「共 N 个 · ‹ 1 2 ›」；筛选/搜索/切换条数重置各卡到第 1 页；去掉全局分页条；胸部 CT AIR 演示数据补到 8 条 -->
 <!-- 原型版本 V3.115（2026-12-30）：① 第一步移除模型编码「⟳ 重新生成」按钮（编码系统自动生成、在当前基础大模型下全局唯一，nmGenCode 按已有模型编码取最大流水 +1）；② 第三/四步强关联——第 ③ 步改动小模型后，第 ④ 步对应卡片标「待同步」，未点「保存并执行」即保存 → 模型自动回退为草稿；执行通过后标记清除；③ 测试进行中禁止编辑（沿用 busy 锁） -->
 <!-- 原型版本 V3.114（2026-12-30）：待发布状态编辑受限——进入编辑直接落在第 ④ 步「模型整合」，步骤 ①②③ 锁定（仅可修改小模型结果与工程规则代码，基础大模型不可变更），不可回退/前进切步；保存模型后回到待测试 -->
 <!-- 原型版本 V3.113（2026-12-30）：① 测试发起简化——测试卡只留「☁ 云导入」按钮，点开即选影像（单选）→ 确认后直接发起测试，去掉已导入影像列表与「流程测试」二次点击；② 发布按钮以最新一条测试结果为可用性依据（通过=可点、未通过/终止/测试中=禁用）；③ 终止按钮只在「测试中」记录上（单条维度）；④ 仅「通过」记录可查看结果，未通过记录不显示入口、悬浮结果标签显示失败原因（终止同样无入口）；⑤ 运行轨迹新增「小模型等待时间」并标注超时跳过 -->
@@ -1128,6 +1129,13 @@ select.hinp{appearance:auto;padding:0 4px 0 6px}
 .rcx.on::after{content:'';position:absolute;left:2.5px;top:2.5px;width:7px;height:7px;border-radius:50%;background:#0057D9}
 .stage.skip .st-ico{background:#FFF4E5;border-color:#F59E0B;color:#B45309}
 .stage.skip .st-sub{color:#B45309}
+
+/* ===== V3.116 卡片内分页 ===== */
+.cardpg{display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:10px 14px;border-top:1px solid #EEF3FB;background:#FCFDFF}
+.cardpg .pginfo{font-size:12px;color:#8AA0C8;margin-right:6px}
+.cardpg .btn.sm{height:26px;padding:0 9px;line-height:24px}
+.cardpg .pgbtn{min-width:26px;height:26px;padding:0 6px;border:1px solid #DCE4F0;border-radius:5px;background:#fff;color:#4E5969;font-size:12px;cursor:pointer}
+.cardpg .pgbtn.on{background:#0B63CE;border-color:#0B63CE;color:#fff;font-weight:700}
 </style>
 
 </head>
@@ -3778,6 +3786,18 @@ function nmModels(){
     NM.models.push(mk({name:'胸部 AIR 增强版（体检版）', code:'MIIA-AIR-261028-004', ver:'—', air:'胸部 CT AIR', airId:'AIR01',
       sel:['P01'], fields:3, status:'待发布', range:'', at:'2026-12-22 17:40',
       desc:'体检场景：测试已通过待发布（点「测试通过并发布」后生效）', logs:[]}));
+    NM.models.push(mk({name:'胸部 AIR 增强版（气胸）', code:'MIIA-AIR-261211-001', ver:'—', air:'胸部 CT AIR', airId:'AIR01',
+      sel:['P01'], fields:2, status:'待测试', range:'', at:'2026-12-11 14:20',
+      desc:'胸部 CT 平扫：整合气胸范围与压缩比例（已保存，待测试）', logs:[]}));
+    NM.models.push(mk({name:'胸部 AIR 增强版（肺气肿）', code:'MIIA-AIR-261212-001', ver:'—', air:'胸部 CT AIR', airId:'AIR01',
+      sel:['P01'], fields:2, status:'草稿', range:'', at:'2026-12-12 09:40',
+      desc:'胸部 CT 平扫：整合肺气肿程度描述（草稿，未完成创建）', logs:[]}));
+    NM.models.push(mk({name:'胸部 AIR 增强版（胸腔积液）', code:'MIIA-AIR-261205-002', ver:'V1.0', air:'胸部 CT AIR', airId:'AIR01',
+      sel:['P01'], fields:3, status:'已发布', range:'只发布，不选机构', at:'2026-12-05 16:30',
+      desc:'胸部 CT 平扫：整合胸腔积液量及分层描述（尚未开通机构）', logs:[]}));
+    NM.models.push(mk({name:'胸部 AIR 增强版（肺纤维化）', code:'MIIA-AIR-261204-001', ver:'V1.0', air:'胸部 CT AIR', airId:'AIR01',
+      sel:['P01'], fields:2, status:'已停用', range:'只发布，不选机构', at:'2026-12-04 10:05',
+      desc:'胸部 CT 平扫：整合肺纤维化网格影描述（已停用，待升级后重新发布）', logs:[]}));
     NM.models.push(mk({name:'颅脑 AIR 增强版（脑出血）', code:'MIIA-AIR-261030-002', ver:'V1.1', air:'颅脑 CT AIR', airId:'AIR02',
       sel:['P03'], fields:2, status:'已发布', range:'全部机构', at:'2026-12-08 15:20',
       desc:'颅脑 CT 平扫：以颅脑 AIR 为基底，整合脑出血检出结果', logs:[L3]}));
@@ -4177,7 +4197,7 @@ function nmModRefresh(){
   const c = document.getElementById('modCnt'); if(c) c.textContent = nmModCntText();
 }
 function nmModQ(v){
-  NM.modQ = v; NM.modPage = 1;
+  NM.modQ = v; NM.modPage = 1; NM.modPg = {};
   const h = document.getElementById('modTbHost'); if(h) h.innerHTML = nmModelTbHtml();
   const c = document.getElementById('modCnt'); if(c) c.textContent = nmModCntText();
 }
@@ -4209,62 +4229,76 @@ function nmAirFold(k){
   NM.fold[k] = !NM.fold[k];
   nmModRefresh();
 }
+function nmAirPg(air, n){
+  NM.modPg = NM.modPg || {};
+  NM.modPg[air] = Number(n) || 1;
+  nmModRefresh();
+}
+function nmCardPagerHtml(air, cnt, cur, pages){
+  if(pages <= 1) return '';
+  const nums = [];
+  for(let k=1;k<=pages;k++) nums.push('<button class="pgbtn' + (k===cur?' on':'') + '" onclick="nmAirPg(\'' + air + '\',' + k + ')">' + k + '</button>');
+  return '<div class="cardpg">'
+    + '<span class="pginfo">共 ' + cnt + ' 个</span>'
+    + '<button class="btn sm" ' + (cur===1?'disabled':'') + ' onclick="nmAirPg(\'' + air + '\',' + (cur-1) + ')">‹</button>'
+    + nums.join('')
+    + '<button class="btn sm" ' + (cur===pages?'disabled':'') + ' onclick="nmAirPg(\'' + air + '\',' + (cur+1) + ')">›</button>'
+    + '</div>';
+}
 function nmModelTbHtml(){
   const filtered = nmModFiltered();
-  const size = 10, total = filtered.length;
-  const pages = Math.max(1, Math.ceil(total / size));
-  let cur = Number(NM.modPage || 1); if(cur < 1) cur = 1; if(cur > pages) cur = pages;
-  NM.modPage = cur;
-  const slice = filtered.slice((cur-1)*size, cur*size);
-  /* 按基础 AIR 分卡（AIRS 顺序优先） */
+  const size = Number(NM.modSize || 5);            /* V3.116：每张 AIR 卡片内每页条数（默认 5） */
   const gs = [], gi = {};
-  slice.forEach(x=>{ const k = x.m.air || '—'; if(!gi[k]){ gi[k] = {air:k, rows:[]}; gs.push(gi[k]); } gi[k].rows.push(x); });
+  filtered.forEach(x=>{ const k = x.m.air || '—'; if(!gi[k]){ gi[k] = {air:k, rows:[]}; gs.push(gi[k]); } gi[k].rows.push(x); });
   const airIdx = k => { const i = AIRS.findIndex(a=>a.name === k); return i < 0 ? 999 : i; };
   gs.sort((x,y)=>airIdx(x.air) - airIdx(y.air));
   const forcedOpen = !!String(NM.modQ||'').trim() || ((NM.modAir||'全部') !== '全部');
   const foldMap = NM.fold || {};
+  const pgMap = NM.modPg = NM.modPg || {};
   const cards = gs.map(g=>{
     const a = AIRS.find(x=>x.name === g.air) || {};
-    const cntAll = filtered.filter(x=>(x.m.air || '—') === g.air).length;
+    const cnt = g.rows.length;
+    const pages = Math.max(1, Math.ceil(cnt / size));
+    let cur = Number(pgMap[g.air] || 1); if(cur < 1) cur = 1; if(cur > pages) cur = pages;
+    pgMap[g.air] = cur;
+    const rows = g.rows.slice((cur-1)*size, cur*size);
     const folded = !forcedOpen && !!foldMap[g.air];
     const tags = [a.ver, a.modal, a.part].filter(Boolean)
       .map(t=>'<span class="airch-tag">' + nmEsc(t) + '</span>').join('');
     const head = '<div class="airhead" onclick="nmAirFold(\'' + g.air + '\')">'
       + '<span class="airch-lab">基础 AIR</span>'
       + '<span class="airch-nm">' + nmEsc(g.air) + '</span>' + tags
-      + '<span class="airch-r"><span class="airch-cnt">' + cntAll + ' 个模型</span>'
+      + '<span class="airch-r"><span class="airch-cnt">' + cnt + ' 个模型</span>'
       + '<span class="airch-fold">▾</span></span></div>';
     const body = folded ? '' : ('<div class="tbl-wrap"><table class="tb"><thead><tr>'
       + '<th style="min-width:190px">模型名称</th><th style="width:86px">版本</th><th style="width:86px">状态</th>'
       + '<th>模型说明</th><th style="width:140px">更新时间</th><th style="width:210px;text-align:right">操作</th>'
-      + '</tr></thead><tbody>' + g.rows.map(({m,i})=>nmModelRowHtml(m,i)).join('') + '</tbody></table></div>');
+      + '</tr></thead><tbody>' + rows.map(({m,i})=>nmModelRowHtml(m,i)).join('') + '</tbody></table></div>'
+      + nmCardPagerHtml(g.air, cnt, cur, pages));
     return '<div class="card aircard' + (folded ? ' fold' : '') + '" data-air="' + nmEsc(g.air) + '">' + head + '\n' + body + '</div>';
   }).join('\n');
-  const body = total ? cards : '<div class="card"><div class="modempty">'
+  return filtered.length ? cards : '<div class="card"><div class="modempty">'
       + (nmModels().length ? '没有符合条件的模型，试试调整筛选条件' : '还没有模型，点右上「＋ 新建模型」开始创建') + '</div></div>';
-  const pager = total > size ? (() => {
-    const nums = [];
-    for(let i=1;i<=pages;i++) nums.push('<button class="pgbtn' + (i===cur?' on':'') + '" onclick="nmModelsPage(' + i + ')">' + i + '</button>');
-    return '<div class="pager">'
-      + '<span class="pginfo">共 ' + total + ' 条</span>'
-      + '<button class="btn sm" ' + (cur===1?'disabled':'') + ' onclick="nmModelsPage(' + (cur-1) + ')">上一页</button>'
-      + nums.join('')
-      + '<button class="btn sm" ' + (cur===pages?'disabled':'') + ' onclick="nmModelsPage(' + (cur+1) + ')">下一页</button>'
-      + '</div>';
-  })() : '';
-  return body + pager;
+}
+function nmModSizeSet(v){
+  NM.modSize = Number(v) || 5;
+  NM.modPg = {};
+  nmModRefresh();
 }
 function nmModelListCard(){
   const airNames = AIRS.map(a=>a.name);
   const cur = NM.modAir || '全部';
   const opts = ['全部'].concat(airNames).map(n=>
     '<option value="' + nmEsc(n) + '"' + (n===cur?' selected':'') + '>' + nmEsc(n) + '</option>').join('');
+  const sz = Number(NM.modSize || 5);
+  const szOpts = [5,10,20].map(n=>'<option value="' + n + '"' + (n===sz?' selected':'') + '>' + n + ' 条/卡</option>').join('');
   return `<div class="card" style="margin-bottom:14px">
     <div class="modbar">
       <span class="mb-l">基础 AIR</span>
-      <select class="inp mb-sel" onchange="NM.modAir=this.value; NM.modPage=1; nmModRefresh();">${opts}</select>
+      <select class="inp mb-sel" onchange="NM.modAir=this.value; NM.modPg={}; nmModRefresh();">${opts}</select>
       <input id="modQ" class="inp mb-q" placeholder="搜索模型名称 / 编码" value="${nmEsc(NM.modQ||'')}" oninput="nmModQ(this.value)">
       <span class="modcnt" id="modCnt">${nmModCntText()}</span>
+      <select class="inp mb-sel" style="margin-left:8px" title="每张基础 AIR 卡片每页显示条数" onchange="nmModSizeSet(this.value)">${szOpts}</select>
     </div>
   </div>
   <div id="modTbHost">${nmModelTbHtml()}</div>`;
