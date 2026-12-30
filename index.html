@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 原型版本 V3.114（2026-12-30）：待发布状态编辑受限——进入编辑直接落在第 ④ 步「模型整合」，步骤 ①②③ 锁定（仅可修改小模型结果与工程规则代码，基础大模型不可变更），不可回退/前进切步；保存模型后回到待测试 -->
 <!-- 原型版本 V3.113（2026-12-30）：① 测试发起简化——测试卡只留「☁ 云导入」按钮，点开即选影像（单选）→ 确认后直接发起测试，去掉已导入影像列表与「流程测试」二次点击；② 发布按钮以最新一条测试结果为可用性依据（通过=可点、未通过/终止/测试中=禁用）；③ 终止按钮只在「测试中」记录上（单条维度）；④ 仅「通过」记录可查看结果，未通过记录不显示入口、悬浮结果标签显示失败原因（终止同样无入口）；⑤ 运行轨迹新增「小模型等待时间」并标注超时跳过 -->
 <!-- 原型版本 V3.112（2026-12-30）：测试记录操作列——「通过」记录显示「查看结果」；「未通过（失败）」记录改为「查看原因」（原因页：概况 + 未通过原因 + 失败小模型原始入参），不再提供「查看结果」 -->
 <!-- 原型版本 V3.111（2026-12-30）：终止测试移入「测试记录」操作列——流程测试开始即生成一条「测试中」记录（仅该记录有「终止测试」按钮），终止后结果变「终止」且不可查看；「通过 / 未通过」才有「查看结果」；运行轨迹与拼接输出对照从测试页移入「查看结果」页 -->
@@ -2722,7 +2723,7 @@ let NM={step:0, name:'胸部 AIR 增强版（联合第三方小模型）', code:
         rules:{}, rerr:{}, moff:{}, rout:{},
         corpusTab:'view', corpusCode:null, corpusOut:null, corpusErr:null, corpusTs:'',
         pubScope:'all', pubSel:[], modPage:1, MAP:null, mapOnlyUn:'', CAPMAP:null, capFilter:'all', capKw:'', smQ:'', smF:{vendor:'',modal:'',part:'',type:''},
-        mode:'new', editId:null, editVer:'', showList:true, models:[],
+        mode:'new', editId:null, editVer:'', lockEdit:false, showList:true, models:[],
         sec:{findings:[], impression:[]}, editing:null, exSeq:0, uploads:[],
         para:{findings:null, impression:null}, paraOpen:{findings:0, impression:0}, paraBuf:null,
         paraSrc:{findings:0, impression:0},
@@ -3135,6 +3136,7 @@ function nmGateMsg(i){
 /* 步骤条点击：编辑态全部可点；新建态只能回退，前进必须逐级且满足当前步必做项 */
 function nmGoStep(i){
   const t = Math.max(0, Math.min(NM_STEPS.length-1, i));
+  if(NM.lockEdit && t !== 3){ toast('待发布状态仅可修改小模型结果与工程规则代码，基础大模型不可变更'); return; }
   if(NM.mode==='edit'){ NM.step=t; renderNewModel(); return; }
   if(t<=NM.step){ NM.step=t; renderNewModel(); return; }
   if(t>NM.step+1){ toast('请按顺序完成：先做完第 '+(NM.step+1)+' 步再往后'); return; }
@@ -3160,7 +3162,7 @@ function nmSaveModel(){
       air:airName, sel:NM.sel.length, fields:rowsOn, range:range, status:'待测试', at:nmNow()});
     NM.mode='edit'; NM.editId=NM.models.length-1; NM.editVer='';
   }
-  NM.step = 0;
+  NM.step = 0; NM.lockEdit = false;
   toast('保存成功，模型状态：待测试（可以开始测试）');
   goView('models');
   renderModels();
@@ -3185,6 +3187,7 @@ function nmExitCreate(){
   goView('models'); renderModels();
 }
 function nmNextStep(){
+  if(NM.lockEdit){ toast('待发布状态仅可修改小模型结果与工程规则代码，基础大模型不可变更'); return; }
   const m = nmGateMsg(NM.step);
   if(m){ toast(m); return; }
   if(NM.step>=NM_STEPS.length-1) return;
@@ -3195,7 +3198,7 @@ function nmEnsureCode(){
   if(NM.mode==='edit') return;
   if(!String(NM.code||'').trim()) NM.code = nmGenCode();
 }
-function nmPrevStep(){ if(NM.step>0){ NM.step--; renderNewModel(); } }
+function nmPrevStep(){ if(NM.lockEdit) return; if(NM.step>0){ NM.step--; renderNewModel(); } }
 function nmGo(i){ const t=Math.max(0,Math.min(NM_STEPS.length-1,i)); if(t>=2 && !NM.airId){ toast('请先选择基础 AIR 作为报告基底'); NM.step=1; renderNewModel(); return; } NM.step=t; renderNewModel(); }
 function nmSetAir(id){
   if(NM.airId===id) return;
@@ -3812,6 +3815,7 @@ function nmLoadCfg(cfg){
 }
 function nmNewModel(){
   NM.mode = 'new'; NM.editId = null; NM.editVer = '';
+  NM.lockEdit = false;
   goView('newmodel');
   NM.name = ''; NM.code = ''; NM.desc = '';
   NM.airId = ''; NM.uploads = [];
@@ -3855,6 +3859,7 @@ function nmEnableModel(idx){
 }
 function nmTestOpen(idx){
   const m = nmModels()[idx]; if(!m) return;
+  NM.lockEdit = false;
   if(m.status === '草稿'){ toast('该模型为草稿（未完成创建），请先「编辑」并点击「保存模型」后再测试'); return; }
   if(nmModelInUse(m)){ toast('该模型已有机构在使用，需先「停用」后才能重新测试'); return; }
   NM.mode = 'edit'; NM.editId = idx; NM.editVer = m.ver || '';
@@ -3881,12 +3886,16 @@ function nmEditModel(i){
   NM.mode = 'edit'; NM.editId = i; NM.editVer = m.ver || '';
   NM.name = m.name; NM.code = m.code;
   nmLoadCfg(m.cfg);
-  NM.step = 0;
+  /* V3.114：待发布状态仅可修改小模型结果与工程规则代码 → 锁定在前 3 步之外，直接落在第 ④ 步 */
+  NM.lockEdit = (m.status === '待发布');
+  NM.step = NM.lockEdit ? 3 : 0;
   goView('newmodel');
-  toast('正在编辑：' + m.name + ' ' + (m.ver||''));
+  toast(NM.lockEdit ? ('待发布状态：仅可修改小模型结果与工程规则代码（基础大模型不可变更）')
+                    : ('正在编辑：' + m.name + ' ' + (m.ver||'')));
 }
 function nmCopyModel(i){
   const m = nmModels()[i]; if(!m) return;
+  NM.lockEdit = false;
   NM.mode = 'new'; NM.editId = null; NM.editVer = '';
   NM.name = m.name + '（副本）'; NM.code = '';
   nmLoadCfg(m.cfg);
@@ -5287,15 +5296,17 @@ function renderNewModel(){
       <div class="r"><button class="btn sm" onclick="nmExitCreate()">← 返回列表</button></div></div>
     <div class="card" style="margin-bottom:14px"><div class="cb" style="padding:12px 18px">
       <div class="nmsteps">${NM_STEPS.map((s,i)=>{
-        const lock = (NM.mode!=='edit') && i>NM.step+1;
-        const ttl = NM.mode==='edit' ? '点击切到该步骤' : (lock ? '需先完成前面的步骤' : (i<=NM.step?'返回该步骤':'进入下一步'));
+        const lock = NM.lockEdit ? (i !== 3) : ((NM.mode!=='edit') && i>NM.step+1);
+        const ttl = NM.lockEdit ? (i===3 ? '模型整合（可编辑）' : '待发布状态仅可修改小模型结果与工程规则代码')
+                  : (NM.mode==='edit' ? '点击切到该步骤' : (lock ? '需先完成前面的步骤' : (i<=NM.step?'返回该步骤':'进入下一步')));
         return `<div class="nmstep ${i===NM.step?'on':''} ${i<NM.step?'done':''} ${lock?'lock':''}" title="${ttl}" onclick="nmGoStep(${i})">
            <span class="n">${i<NM.step?'✓':(i+1)}</span>${s}</div>`;}).join('<span class="nmarr">→</span>')}</div>
     </div></div>
     ${nmNoAirBar()}
     ${nmStepBody()}
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
-      ${NM.step>0?`<button class="btn" onclick="nmPrevStep()">← 上一步</button>`:''}
+      ${(NM.step>0 && !NM.lockEdit)?`<button class="btn" onclick="nmPrevStep()">← 上一步</button>`:''}
+      ${NM.lockEdit?`<span class="mut" style="align-self:center;font-size:12px">待发布状态：仅可修改小模型结果与工程规则代码，基础大模型不可变更</span>`:''}
       ${(NM.step<NM_STEPS.length-1||NM.step===3)?`<button class="btn pri" onclick="${NM.step===3?'nmSaveModel()':'nmNextStep()'}">${NM.step===3?'保存模型':'下一步 →'}</button>`:''}
     </div>`;
   $('#nmWrap').innerHTML=h;
